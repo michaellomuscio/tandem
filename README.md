@@ -344,6 +344,8 @@ Three more things to try while you are here:
 
 **Can it run while I am away from my desk?** Yes. A routine can be given a schedule, for example weekdays at 7:00. It runs only if the Mac is awake and you are logged in at that time. A laptop that is asleep with its lid closed will miss the run.
 
+**How do I update Tandem?** Download the newest file from [the course page](https://michaellomuscio.github.io/tandem/) and open it as in [Part 3](#part-3-install-tandem). Your sign-ins, your routines and the files you saved stay where they are. Then look at the list of extensions (step 3 just below shows where it is). If **Tandem Browser** is there twice, remove the one whose **Made by** line does not end in "LLC", which is an earlier copy, and restart your Mac. If one of your routines runs on a schedule, press **Stop schedule** on it and give it its schedule again, so that it uses the new copy.
+
 **How do I remove it?**
 
 1. Save any files you want to keep. On the **Results** tab of the panel, **Downloads folder** opens the files from one-off jobs. Files from routines are already in the folders you chose.
@@ -383,4 +385,4 @@ Tandem and its course are a project of Lomuscio Labs LLC. Fullstack Educator is 
 - **No warranty.** Tandem and everything on this page are provided "as is". You use them at your own risk. To the fullest extent the law allows, Lomuscio Labs LLC and Michael Lomuscio are not liable for any loss or damage arising from their use.
 - **Independent.** Tandem is not affiliated with, sponsored by or endorsed by Anthropic, Google, Apple, the Node.js project, or the maker of any school system.
 - **The examples are invented.** The school, the people and the data in the pictures and videos are fictional.
-- **The full terms** are on [the course page](https://michaellomuscio.github.io/tandem/#terms).
+- **The full terms** are on [the course page](https://michaellomuscio.github.io/tandem/#terms). Using Tandem means you accept them.

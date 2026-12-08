@@ -54,8 +54,16 @@ const manifest = {
     'You stay in charge. A panel at the side of the window shows what Claude is doing, with Take over, Approve and Deny. Claude never types a password or a one-time code and never answers an "are you human" check: those are handed to you.\n\n' +
     'Routines are jobs you teach once. You read what a routine may do and approve it once, in the panel; after that, "Run my routine" does the whole job without stopping to ask at each step, fetches only what is new, and leaves a summary with the files.\n\n' +
     'To try it where nothing is real, press "open the practice site" in the Tandem panel: a stand-in school portal with made-up applicants, documents and reports.\n\n' +
-    'Everything runs on this Mac. Requires Google Chrome.',
-  author: { name: 'Lomuscio Labs' },
+    'Everything runs on this Mac. Requires Google Chrome.\n\n' +
+    'Tandem is free and open source (MIT License), a project of Lomuscio Labs LLC. By using it you agree to the disclaimer and terms of use at https://michaellomuscio.github.io/tandem/#terms',
+  // Shown as "Made by" in the Claude app. The app files an installed extension under local.mcpb.<author>.<name>
+  // (seen: local.mcpb.lomuscio-labs.tandem), so changing this name or `name` above makes the next file install as a
+  // second extension beside the old one. The README's "How do I update Tandem?" tells people what to do then.
+  author: { name: 'Lomuscio Labs LLC' },
+  homepage: 'https://michaellomuscio.github.io/tandem/',
+  documentation: 'https://github.com/michaellomuscio/tandem#readme',
+  repository: { type: 'git', url: 'https://github.com/michaellomuscio/tandem' },
+  license: 'MIT',
   icon: 'icon.png',
   keywords: ['browser', 'automation', 'downloads', 'routines'],
   server: {
