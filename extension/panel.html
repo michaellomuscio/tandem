@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tandem</title>
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <img src="icons/icon48.png" alt="" width="22" height="22">
+  <h1>Tandem</h1>
+  <span id="conn" class="conn" title="">connecting…</span>
+</header>
+
+<section id="control" class="control claude" aria-live="polite">
+  <div class="who">
+    <span class="dot"></span>
+    <span id="controlText">Connecting to Tandem…</span>
+  </div>
+  <input id="note" class="note" type="text" maxlength="300" placeholder="Anything Claude should know? (optional)" hidden>
+  <div class="row">
+    <button id="btnTake" class="primary">Take over</button>
+    <button id="btnGive" class="primary" hidden>Hand back to Claude</button>
+    <button id="btnApprove" class="primary" hidden>Approve</button>
+    <button id="btnDeny" hidden>Deny</button>
+  </div>
+</section>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="claude" class="on">Claude</button>
+  <button role="tab" data-tab="routines">Routines <span id="routineDot" class="pip" hidden></span></button>
+  <button role="tab" data-tab="sites">Sites</button>
+  <button role="tab" data-tab="activity">Results</button>
+  <button role="tab" data-tab="help">Help</button>
+</nav>
+
+<main>
+  <section id="tab-claude" class="tab on">
+    <div class="seg modes" role="group" aria-label="How to talk to Claude">
+      <button id="modeChat" class="on" title="Talk to Claude in a chat">Chat</button>
+      <button id="modeTerm" title="Use Claude Code in a terminal">Terminal</button>
+    </div>
+    <div id="chatView" class="chat">
+      <div id="chatScroll" class="chatscroll">
+        <div id="chatEmpty" class="chatempty">
+          <p class="big">What should Claude do in this browser?</p>
+          <p class="muted" id="chatIntro">Ask in your own words. Claude works in the pages you have open, or opens its own. You can watch, and take over at any time.</p>
+          <div id="firstSteps" class="first" hidden>
+            <ol>
+              <li><strong>Open your site in this window and sign in.</strong> Claude never sees your password.</li>
+              <li><strong>Ask for the job in the box below.</strong> Watch it work; the files land in a folder.</li>
+              <li><strong>Say "save this as a routine"</strong> and next time it runs by itself.</li>
+            </ol>
+            <p class="muted">Or try it first: <button id="practiceOpen" class="linkish">open the practice site</button>, where nothing is real.</p>
+          </div>
+          <div id="chatIdeas" class="chips"></div>
+        </div>
+        <div id="chatBlocked" class="chatempty" hidden>
+          <p class="big">Ask in the Claude app</p>
+          <div class="first">
+            <ol>
+              <li><strong>Open your site in this window and sign in.</strong> Claude never sees your password.</li>
+              <li><strong>In the Claude app's chat, ask for the job</strong> and say "in the Tandem browser". Watch it work here; the files land in a folder.</li>
+              <li><strong>Say "save this as a routine"</strong> and approve it here, once. After that, "run my routine" is all it takes.</li>
+            </ol>
+            <p class="muted">Or try it first: <button id="practiceOpen3" class="linkish">open the practice site</button>, where nothing is real.</p>
+          </div>
+          <p class="muted">Things to ask. Press one to copy it, then paste it into the Claude app:</p>
+          <div id="blockedIdeas" class="chips"></div>
+          <p class="muted" id="chatBlockedWhy"></p>
+        </div>
+        <div id="chatList" class="chatlist" aria-live="polite"></div>
+        <div id="chatWorking" class="working" hidden><span></span><span></span><span></span> Claude is working…</div>
+      </div>
+      <div id="tabChips" class="tabchips" hidden></div>
+      <div class="chatbar" id="chatBar">
+        <textarea id="chatInput" rows="2" placeholder="Ask Claude to do something in this browser…"></textarea>
+        <button id="chatSend" class="primary">Send</button>
+        <button id="chatStop" hidden title="Stop what Claude is doing">Stop</button>
+      </div>
+      <div class="chatfoot" id="chatFoot">
+        <span class="muted">Here Claude can use this browser, and nothing else on your Mac.</span>
+        <span class="grow"></span>
+        <button id="chatNew" class="quiet" title="Clear this conversation and start a new one">New chat</button>
+      </div>
+    </div>
+    <div id="termView" class="termview" hidden>
+    <div class="ask">
+      <textarea id="ask" rows="2" placeholder="Ask Claude to do something in this browser…"></textarea>
+      <button id="askSend" class="primary" title="Send to Claude (starts Claude if it is not running)">Send</button>
+    </div>
+    <p class="hint">This box starts Claude Code in the terminal below, working in this browser. It is the full Claude Code: it can also use files and commands on this Mac.</p>
+    <details class="ideas">
+      <summary>Things you can ask</summary>
+      <div id="ideas" class="chips"></div>
+    </details>
+    <div class="termbar">
+      <button id="startClaude">Start Claude</button>
+      <span id="termState" class="muted"></span>
+      <span class="grow"></span>
+      <button id="termNew" class="quiet" title="Close this terminal and open a fresh one">New terminal</button>
+    </div>
+    <div id="term" class="term"></div>
+    <div id="termOff" class="empty" hidden></div>
+    </div>
+  </section>
+
+  <section id="tab-routines" class="tab">
+    <p class="lead">A routine is a job Claude has learned, written down in plain words. You read it and approve it once. After that it runs without asking, when you press Run or at a time you set.</p>
+    <div class="row wrap">
+      <button id="routineTeach" class="primary" title="Do the job once with Claude in the chat, then have it saved">Teach Claude a routine</button>
+      <button id="routineNew" title="Fill in a short form: what to do, on which site, and where the files go">Write one myself</button>
+    </div>
+    <div id="routineList" class="list"></div>
+    <div id="jobBox" class="job" hidden>
+      <div class="jobhead"><strong id="jobName"></strong><span class="muted" id="jobHint">&nbsp;· progress</span><span class="grow"></span><button id="jobClose" class="quiet">Hide</button></div>
+      <pre id="jobLog"></pre>
+    </div>
+  </section>
+
+  <section id="tab-sites" class="tab">
+    <p class="lead">Sign in to a site once in this browser and Tandem keeps you signed in. Claude never sees or types a password.</p>
+    <div class="card" id="hereCard">
+      <div class="k">This page</div>
+      <div id="hereHost" class="v"></div>
+      <div class="k">Here, Claude may</div>
+      <div class="seg" id="hereMode" role="group" aria-label="What Claude may do on this site">
+        <button data-mode="ask" title="Claude may act here, and asks you before anything irreversible">Act, asking first</button>
+        <button data-mode="read" title="Claude may only look, search and download here">Look only</button>
+        <button data-mode="blocked" title="Claude may not open this site">Nothing</button>
+      </div>
+      <div class="row wrap">
+        <button id="siteAdd" title="Tandem checks now and then that you are still signed in here, and tells you when you are not">Keep an eye on this sign-in</button>
+      </div>
+    </div>
+    <div class="row wrap">
+      <button id="sitesCheck" class="primary">Check my sign-ins now</button>
+    </div>
+    <div id="siteList" class="list"></div>
+  </section>
+
+  <section id="tab-activity" class="tab">
+    <p class="lead">What Claude's jobs brought back, newest first.</p>
+    <div id="resultList" class="list"></div>
+    <div class="row wrap">
+      <button data-open="downloads" title="Where files go when a job has no folder of its own">Downloads folder</button>
+      <button data-open="outbox" title="A folder for files you hand to Claude: a spreadsheet with your list of names, or a file for it to upload to a site. Claude can use nothing else on your Mac.">Files for Claude</button>
+    </div>
+    <h2>Just now</h2>
+    <ol id="recent" class="steps"></ol>
+    <details class="more">
+      <summary>Everything Claude did, step by step</summary>
+      <div id="runList" class="list"></div>
+      <div class="row wrap"><button data-open="log">Full log</button></div>
+    </details>
+  </section>
+
+  <section id="tab-help" class="tab">
+    <h2>What this is</h2>
+    <p>This window is a browser you share with Claude. You sign in to your sites here; Claude does jobs in them for you. You can watch, and take over at any moment.</p>
+    <h2>What you can do</h2>
+    <ul class="features">
+      <li><strong>Ask for a one-off job.</strong> Type it in the box on the Claude tab. <a href="#" data-go="claude">Go</a></li>
+      <li><strong>Fetch files.</strong> Every file on a page, or for a whole list of people, kept exactly as the site has them, in a folder per person. Next time, only what is new.</li>
+      <li><strong>Collect data.</strong> Tables, lists, search results and saved reports, as a spreadsheet that opens in Excel.</li>
+      <li><strong>Use several tabs at once.</strong> Keep a list open in one tab (a Google Sheet of names and ids, say) and the site in another, and tell Claude which is which. A list in an Excel file works too: put it in <button class="linkish" data-open="outbox">Files for Claude</button>.</li>
+      <li><strong>Teach a routine.</strong> Do a job once with Claude, then have it saved. You approve it once and it runs on its own, daily if you like. <a href="#" data-go="routines">Go</a></li>
+      <li><strong>See what came back.</strong> Each job's files, its summary and every step it took. <a href="#" data-go="activity">Go</a></li>
+      <li><strong>Check your sign-ins.</strong> See which sites still have you signed in. <a href="#" data-go="sites">Go</a></li>
+      <li><strong>Practice first.</strong> <a href="#" id="practiceOpen2">Open the practice site</a>: made-up applicants, files and reports to try a job on.</li>
+    </ul>
+    <h2>What Claude will never do here</h2>
+    <ul class="features">
+      <li>Type a password, a one-time code or card details. Those are handed to you.</li>
+      <li>Answer an "are you human" check, or get round a site that says no.</li>
+      <li>Send, submit, pay, delete or publish without asking, unless a routine you approved lists that exact button.</li>
+      <li>Read or act while you have control.</li>
+    </ul>
+    <h2>More</h2>
+    <div class="row wrap">
+      <button data-open="setup">Getting-started guide</button>
+      <button data-open="readme">Full manual</button>
+      <button id="notifyTest">Send me a test alert</button>
+    </div>
+    <p id="about" class="muted"></p>
+  </section>
+</main>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheetbox" role="dialog" aria-modal="true">
+    <h2 id="sheetTitle"></h2>
+    <div id="sheetBody"></div>
+    <div class="row end" id="sheetButtons"></div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-fit.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
