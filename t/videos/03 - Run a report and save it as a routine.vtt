@@ -1,0 +1,160 @@
+WEBVTT
+
+00:00:03.910 --> 00:00:06.250
+[On screen] For education only. This is not legal or IT advice.
+
+00:00:06.260 --> 00:00:11.660
+[On screen] Check with your school's attorney and IT department before using Claude or Tandem at school. You use what you learn here at your own risk. Full terms on the course page.
+
+00:00:12.610 --> 00:00:16.277
+Most school systems have reports they already know how to run.
+
+00:00:16.287 --> 00:00:19.415
+In this lesson you ask for one, watch Claude fetch it,
+
+00:00:19.425 --> 00:00:20.815
+and then keep the steps,
+
+00:00:20.825 --> 00:00:23.235
+so that next time it takes one press.
+
+00:00:24.055 --> 00:00:25.985
+You are in Tandem's browser,
+
+00:00:25.995 --> 00:00:29.147
+signed in to the practice site from the last lesson.
+
+00:00:29.157 --> 00:00:30.860
+On the panel's Claude tab,
+
+00:00:30.870 --> 00:00:33.280
+the box at the bottom is where you ask.
+
+00:00:33.900 --> 00:00:36.780
+Ask the way you would ask an assistant: where to go,
+
+00:00:36.790 --> 00:00:39.092
+which report, and what you want back.
+
+00:00:39.102 --> 00:00:43.380
+Open Reports, run the saved report Applicants pending review,
+
+00:00:43.390 --> 00:00:46.850
+then export it as a CSV file and save it.
+
+00:00:47.370 --> 00:00:49.712
+Press Send, and watch both sides.
+
+00:00:49.722 --> 00:00:50.475
+In the panel,
+
+00:00:50.485 --> 00:00:53.913
+each thing Claude does appears as a short line with a tick.
+
+00:00:53.923 --> 00:00:57.995
+In the page, you see it happen: Reports, the report, Run.
+
+00:00:58.615 --> 00:01:01.257
+The report finishes with twenty-six rows.
+
+00:01:01.267 --> 00:01:04.940
+Claude opens Export and chooses CSV file.
+
+00:01:05.560 --> 00:01:07.065
+Then it tells you what it did,
+
+00:01:07.075 --> 00:01:09.503
+and a card shows the file it saved.
+
+00:01:09.513 --> 00:01:14.090
+A one-off job like this saves into Tandem's own downloads folder.
+
+00:01:14.100 --> 00:01:16.260
+Show in Finder takes you to it.
+
+00:01:17.080 --> 00:01:19.810
+You will want this report again, so keep it.
+
+00:01:19.820 --> 00:01:23.685
+Type: Save this as a routine called morning-report.
+
+00:01:23.695 --> 00:01:27.905
+Save the files in a folder called Admissions reports on my Desktop.
+
+00:01:28.525 --> 00:01:32.193
+A routine is the job, written down in plain words.
+
+00:01:32.203 --> 00:01:33.280
+Claude writes it,
+
+00:01:33.290 --> 00:01:36.917
+and a card says it will not run until you have read it and approved it.
+
+00:01:36.927 --> 00:01:39.000
+Press Review and approve.
+
+00:01:39.620 --> 00:01:42.425
+Read the sheet. It may open only this site.
+
+00:01:42.435 --> 00:01:46.288
+It may look, search, filter and download, and nothing else.
+
+00:01:46.298 --> 00:01:50.075
+Anything that cannot be undone, such as send, pay or delete,
+
+00:01:50.085 --> 00:01:53.300
+is refused. It saves to the folder you named,
+
+00:01:53.310 --> 00:01:55.220
+and it never types a password.
+
+00:01:55.740 --> 00:01:58.595
+Below that is the job itself, step by step,
+
+00:01:58.605 --> 00:02:00.340
+in Claude's own words.
+
+00:02:00.960 --> 00:02:02.952
+Press Approve this routine.
+
+00:02:02.962 --> 00:02:06.840
+That press is yours alone: Claude cannot approve a routine.
+
+00:02:06.850 --> 00:02:09.665
+And your approval covers these exact words.
+
+00:02:09.675 --> 00:02:11.040
+If one of them changes,
+
+00:02:11.050 --> 00:02:13.660
+the routine stops and asks you again.
+
+00:02:14.480 --> 00:02:17.523
+On the Routines tab, the routine now says approved.
+
+00:02:17.533 --> 00:02:18.930
+Press Run now.
+
+00:02:19.550 --> 00:02:21.080
+It works in a tab of its own,
+
+00:02:21.090 --> 00:02:23.130
+and closes it when it has finished.
+
+00:02:23.140 --> 00:02:26.625
+The card reports the result: one file saved.
+
+00:02:27.245 --> 00:02:31.050
+Open the folder. Admissions reports is on the Desktop,
+
+00:02:31.060 --> 00:02:34.112
+with the report in it, and a summary page beside it:
+
+00:02:34.122 --> 00:02:37.620
+what Claude did, and every file that run saved.
+
+00:02:38.340 --> 00:02:40.195
+Tomorrow, that is one press.
+
+00:02:40.205 --> 00:02:43.290
+Next: a job that works from a list of students.

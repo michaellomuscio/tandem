@@ -1,0 +1,215 @@
+1
+00:00:03,910 --> 00:00:06,250
+[On screen] For education only. This is not legal or IT advice.
+
+2
+00:00:06,260 --> 00:00:11,660
+[On screen] Check with your school's attorney and IT department before using Claude or Tandem at school. You use what you learn here at your own risk. Full terms on the course page.
+
+3
+00:00:12,610 --> 00:00:15,252
+The first time, you want every file.
+
+4
+00:00:15,262 --> 00:00:18,627
+After that, you want only what has been added since.
+
+5
+00:00:18,637 --> 00:00:20,990
+Tandem remembers what it has already fetched,
+
+6
+00:00:21,000 --> 00:00:24,110
+and a routine can use that memory every morning.
+
+7
+00:00:24,930 --> 00:00:28,060
+Carry on in the same chat as the last lesson.
+
+8
+00:00:28,070 --> 00:00:32,023
+Type: Save this as a routine called new-student-files.
+
+9
+00:00:32,033 --> 00:00:35,410
+Each time it runs, it should fetch only what is new.
+
+10
+00:00:35,420 --> 00:00:39,330
+Save the files in a folder called Student files on my Desktop.
+
+11
+00:00:39,950 --> 00:00:43,230
+Claude writes the routine, and you review it, as before.
+
+12
+00:00:43,240 --> 00:00:45,192
+Two lines are worth finding.
+
+13
+00:00:45,202 --> 00:00:48,680
+Where it saves: Student files, on the Desktop.
+
+14
+00:00:48,690 --> 00:00:50,342
+And the first step of the job:
+
+15
+00:00:50,352 --> 00:00:52,480
+it reads your list again on every run,
+
+16
+00:00:52,490 --> 00:00:55,500
+so adding a student to the sheet is all it takes.
+
+17
+00:00:56,120 --> 00:00:58,870
+Press Approve this routine, then Run now.
+
+18
+00:00:59,490 --> 00:01:01,545
+A routine keeps its own memory,
+
+19
+00:01:01,555 --> 00:01:03,620
+and this one's is still empty.
+
+20
+00:01:03,630 --> 00:01:07,245
+So its first run fetches everything: twelve files,
+
+21
+00:01:07,255 --> 00:01:09,420
+into its own folder on the Desktop,
+
+22
+00:01:09,430 --> 00:01:11,415
+with a folder for each student.
+
+23
+00:01:12,235 --> 00:01:15,228
+Now something changes. On the practice site,
+
+24
+00:01:15,238 --> 00:01:20,477
+each student's page has a practice button that stands in for a family uploading a document.
+
+25
+00:01:20,487 --> 00:01:24,610
+Press it on one student's page, and a mid-year report appears.
+
+26
+00:01:25,230 --> 00:01:26,735
+Press Run now again.
+
+27
+00:01:26,745 --> 00:01:30,505
+The routine reads the list and visits the same five pages.
+
+28
+00:01:31,225 --> 00:01:33,067
+This time: one file saved.
+
+29
+00:01:33,077 --> 00:01:34,280
+Only the new one.
+
+30
+00:01:34,290 --> 00:01:36,400
+The twelve it already had were skipped.
+
+31
+00:01:37,020 --> 00:01:37,925
+In the folder,
+
+32
+00:01:37,935 --> 00:01:41,950
+the mid-year report sits beside that student's earlier documents,
+
+33
+00:01:41,960 --> 00:01:45,445
+and a new summary page records what this run found.
+
+34
+00:01:46,065 --> 00:01:48,895
+The Results tab keeps every run with its summary,
+
+35
+00:01:48,905 --> 00:01:51,615
+so you can always see what came back, and when.
+
+36
+00:01:52,435 --> 00:01:55,015
+The last step is to stop pressing the button.
+
+37
+00:01:55,025 --> 00:01:57,340
+On the routine's card, press Schedule.
+
+38
+00:01:57,350 --> 00:01:59,315
+Choose a time, and which days.
+
+39
+00:01:59,325 --> 00:02:00,960
+Then press Schedule it.
+
+40
+00:02:01,580 --> 00:02:03,760
+The card now says it runs by itself,
+
+41
+00:02:03,770 --> 00:02:05,510
+on weekdays at seven.
+
+42
+00:02:05,520 --> 00:02:08,105
+It needs your Mac awake and you logged in.
+
+43
+00:02:08,725 --> 00:02:10,805
+If the school system has signed you out,
+
+44
+00:02:10,815 --> 00:02:13,417
+the routine does not try to get back in.
+
+45
+00:02:13,427 --> 00:02:14,530
+You get an alert,
+
+46
+00:02:14,540 --> 00:02:16,825
+and it waits for you to sign in yourself.
+
+47
+00:02:17,645 --> 00:02:18,925
+That is the whole pattern,
+
+48
+00:02:18,935 --> 00:02:21,088
+and it is the same on your own system.
+
+49
+00:02:21,098 --> 00:02:24,575
+Sign in yourself. Ask once, in plain words.
+
+50
+00:02:24,585 --> 00:02:26,912
+Read what Claude wrote before you approve it.
+
+51
+00:02:26,922 --> 00:02:28,295
+Then let it run.
+
+52
+00:02:28,915 --> 00:02:31,670
+Start on the practice site, where nothing is real.
+
+53
+00:02:31,680 --> 00:02:34,395
+When it does what you expect, try it on one small,
+
+54
+00:02:34,405 --> 00:02:35,565
+real job.

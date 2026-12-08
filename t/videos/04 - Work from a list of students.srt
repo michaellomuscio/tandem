@@ -1,0 +1,207 @@
+1
+00:00:03,910 --> 00:00:06,250
+[On screen] For education only. This is not legal or IT advice.
+
+2
+00:00:06,260 --> 00:00:11,660
+[On screen] Check with your school's attorney and IT department before using Claude or Tandem at school. You use what you learn here at your own risk. Full terms on the course page.
+
+3
+00:00:12,610 --> 00:00:15,465
+The students you need are often listed somewhere else,
+
+4
+00:00:15,475 --> 00:00:19,427
+in a spreadsheet. Tandem can work across two tabs at once:
+
+5
+00:00:19,437 --> 00:00:22,560
+your list in one, and the school system in the other.
+
+6
+00:00:23,380 --> 00:00:25,823
+Start on the practice site's first page.
+
+7
+00:00:25,833 --> 00:00:28,510
+The link, Open this list of five students,
+
+8
+00:00:28,520 --> 00:00:31,255
+opens a practice spreadsheet in a second tab.
+
+9
+00:00:31,875 --> 00:00:36,055
+It has three columns: student ID, last name, first name.
+
+10
+00:00:36,065 --> 00:00:37,593
+The ID matters.
+
+11
+00:00:37,603 --> 00:00:40,880
+This practice school has two students named Liam Van Dyke,
+
+12
+00:00:40,890 --> 00:00:43,350
+and only the ID tells them apart.
+
+13
+00:00:44,070 --> 00:00:46,712
+With your own list, it is the same move.
+
+14
+00:00:46,722 --> 00:00:49,887
+Open your Google Sheet in a second tab of this window.
+
+15
+00:00:49,897 --> 00:00:52,512
+The first time, Google asks you to sign in,
+
+16
+00:00:52,522 --> 00:00:54,270
+and you do that yourself.
+
+17
+00:00:54,990 --> 00:00:57,533
+Go back to the tab with the school system.
+
+18
+00:00:57,543 --> 00:01:00,433
+Above the box, two small buttons have appeared,
+
+19
+00:01:00,443 --> 00:01:02,607
+one for each page you have open.
+
+20
+00:01:02,617 --> 00:01:06,240
+Press one, and that tab's name drops into your request.
+
+21
+00:01:06,860 --> 00:01:08,940
+So type: The students I need are in,
+
+22
+00:01:08,950 --> 00:01:10,865
+and press the button for the list.
+
+23
+00:01:10,875 --> 00:01:13,115
+Then: For each one, find them in,
+
+24
+00:01:13,125 --> 00:01:15,040
+and press the button for the site.
+
+25
+00:01:15,050 --> 00:01:16,940
+Finish with: by their ID,
+
+26
+00:01:16,950 --> 00:01:19,435
+and save every document on their page.
+
+27
+00:01:19,955 --> 00:01:21,835
+Then say where the files should go:
+
+28
+00:01:21,845 --> 00:01:24,160
+Put them in a folder called Student files,
+
+29
+00:01:24,170 --> 00:01:26,598
+with a folder inside for each student.
+
+30
+00:01:26,608 --> 00:01:27,755
+Press Send.
+
+31
+00:01:28,375 --> 00:01:32,393
+Claude reads the list first: five rows, three columns.
+
+32
+00:01:32,403 --> 00:01:34,980
+Then it opens each student's page in turn,
+
+33
+00:01:34,990 --> 00:01:37,525
+and saves every document it finds there.
+
+34
+00:01:38,245 --> 00:01:40,675
+In under a minute it is done: twelve files,
+
+35
+00:01:40,685 --> 00:01:42,345
+for all five students.
+
+36
+00:01:42,965 --> 00:01:44,895
+Press Show in Finder.
+
+37
+00:01:44,905 --> 00:01:48,370
+Inside Student files there is a folder for each student,
+
+38
+00:01:48,380 --> 00:01:51,257
+named with their last name, first name and ID.
+
+39
+00:01:51,267 --> 00:01:54,108
+Inside each one are that student's documents,
+
+40
+00:01:54,118 --> 00:01:56,390
+exactly as the site has them.
+
+41
+00:01:57,010 --> 00:01:59,102
+The spreadsheet is left as it was.
+
+42
+00:01:59,112 --> 00:02:01,460
+Claude reads it, and changes nothing.
+
+43
+00:02:02,280 --> 00:02:05,035
+One caution before you use a real list.
+
+44
+00:02:05,045 --> 00:02:08,810
+Claude reads the rows of that sheet under your own Claude account,
+
+45
+00:02:08,820 --> 00:02:11,760
+the same as if you had pasted them into a chat.
+
+46
+00:02:11,770 --> 00:02:14,430
+Use it only where your school allows that.
+
+47
+00:02:14,950 --> 00:02:16,155
+The files are different.
+
+48
+00:02:16,165 --> 00:02:17,817
+They go straight to your Mac.
+
+49
+00:02:17,827 --> 00:02:20,280
+Claude is told each file's name and size,
+
+50
+00:02:20,290 --> 00:02:21,625
+not what is in it.
+
+51
+00:02:22,345 --> 00:02:26,412
+Next: turn this job into a routine that fetches only what is new,
+
+52
+00:02:26,422 --> 00:02:28,270
+and runs every morning.

@@ -1,0 +1,160 @@
+WEBVTT
+
+00:00:03.910 --> 00:00:06.250
+[On screen] For education only. This is not legal or IT advice.
+
+00:00:06.260 --> 00:00:11.660
+[On screen] Check with your school's attorney and IT department before using Claude or Tandem at school. You use what you learn here at your own risk. Full terms on the course page.
+
+00:00:12.610 --> 00:00:17.728
+Two installs are left: a helper called Node.js, and Tandem itself.
+
+00:00:17.738 --> 00:00:20.715
+Then Tandem's browser opens, you look round it,
+
+00:00:20.725 --> 00:00:22.985
+and you sign in to the practice site.
+
+00:00:23.805 --> 00:00:29.522
+First, Node.js: free, widely used software that Tandem's panel runs on.
+
+00:00:29.532 --> 00:00:32.898
+Go to nodejs.org and press Get Node.js.
+
+00:00:32.908 --> 00:00:36.780
+On the download page, choose the macOS Installer.
+
+00:00:37.300 --> 00:00:42.317
+Open the file it downloads and click through: Continue, Agree, Install.
+
+00:00:42.327 --> 00:00:44.442
+Your Mac asks for your password.
+
+00:00:44.452 --> 00:00:46.755
+That is the Mac's own installer asking,
+
+00:00:46.765 --> 00:00:48.325
+and you type it yourself.
+
+00:00:48.945 --> 00:00:52.220
+When it says the installation was successful, close it.
+
+00:00:53.140 --> 00:00:55.670
+Now Tandem. It is a single file,
+
+00:00:55.680 --> 00:00:57.595
+the one you were given with this course.
+
+00:00:57.605 --> 00:01:00.515
+Find it in your Downloads folder and double-click it.
+
+00:01:01.035 --> 00:01:04.090
+The Claude app comes forward and shows what the file is:
+
+00:01:04.100 --> 00:01:07.653
+an extension, an add-on that gives Claude a new ability.
+
+00:01:07.663 --> 00:01:09.035
+Click Install.
+
+00:01:09.555 --> 00:01:13.360
+On a school Team plan, an owner can switch extensions off.
+
+00:01:13.370 --> 00:01:16.805
+If you cannot install it, that is the person to ask.
+
+00:01:17.625 --> 00:01:18.355
+To open it,
+
+00:01:18.365 --> 00:01:20.617
+start a new chat in the Claude app and type:
+
+00:01:20.627 --> 00:01:22.425
+Open the Tandem browser.
+
+00:01:22.945 --> 00:01:26.375
+Each time Claude uses a Tandem tool for the first time,
+
+00:01:26.385 --> 00:01:28.875
+the app asks whether to allow it.
+
+00:01:28.885 --> 00:01:31.175
+Choose the answer that always allows it,
+
+00:01:31.185 --> 00:01:33.620
+and it will not ask again for that tool.
+
+00:01:34.740 --> 00:01:36.658
+A new Chrome window opens.
+
+00:01:36.668 --> 00:01:38.445
+This is Tandem's browser.
+
+00:01:38.455 --> 00:01:40.683
+It is separate from your everyday Chrome:
+
+00:01:40.693 --> 00:01:43.140
+its own window and its own sign-ins.
+
+00:01:43.760 --> 00:01:46.190
+Down the right side is the Tandem panel.
+
+00:01:46.200 --> 00:01:48.652
+The box at the top says who has control.
+
+00:01:48.662 --> 00:01:51.302
+Press Take over, and Claude stops at once.
+
+00:01:51.312 --> 00:01:53.410
+Hand back, and it carries on.
+
+00:01:54.030 --> 00:01:55.897
+Below it are five tabs.
+
+00:01:55.907 --> 00:01:57.947
+Claude is where you ask for things.
+
+00:01:57.957 --> 00:02:00.397
+Routines holds the jobs you save.
+
+00:02:00.407 --> 00:02:04.485
+Sites watches your sign-ins, Results shows what each job brought back,
+
+00:02:04.495 --> 00:02:06.430
+and Help explains the rest.
+
+00:02:07.250 --> 00:02:10.380
+Before anything real, try it where nothing is real.
+
+00:02:10.390 --> 00:02:13.425
+On the Claude tab, press open the practice site.
+
+00:02:13.945 --> 00:02:18.062
+A made-up admissions system opens, called Practice Academy.
+
+00:02:18.072 --> 00:02:19.900
+Every name in it is invented,
+
+00:02:19.910 --> 00:02:22.020
+and it runs only on your Mac.
+
+00:02:22.540 --> 00:02:26.782
+Sign in yourself: any email address, and the password practice.
+
+00:02:26.792 --> 00:02:28.933
+Signing in is always your part.
+
+00:02:28.943 --> 00:02:32.690
+Tandem never types a password, and Claude never sees one.
+
+00:02:33.210 --> 00:02:34.140
+You are in,
+
+00:02:34.150 --> 00:02:37.385
+and Tandem keeps you signed in for as long as the site does.
+
+00:02:38.105 --> 00:02:42.035
+Next, the first real job: run a saved report, download it,
+
+00:02:42.045 --> 00:02:44.180
+and keep the steps as a routine.

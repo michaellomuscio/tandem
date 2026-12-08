@@ -1,0 +1,239 @@
+1
+00:00:03,910 --> 00:00:06,250
+[On screen] For education only. This is not legal or IT advice.
+
+2
+00:00:06,260 --> 00:00:11,660
+[On screen] Check with your school's attorney and IT department before using Claude or Tandem at school. You use what you learn here at your own risk. Full terms on the course page.
+
+3
+00:00:12,610 --> 00:00:15,702
+Some school systems have no connection to Claude.
+
+4
+00:00:15,712 --> 00:00:18,415
+The data is in there, behind a sign-in,
+
+5
+00:00:18,425 --> 00:00:22,140
+and getting it out means clicking through the same pages by hand.
+
+6
+00:00:22,150 --> 00:00:24,285
+Tandem is for those systems.
+
+7
+00:00:25,005 --> 00:00:27,948
+Tandem is a browser window you share with Claude.
+
+8
+00:00:27,958 --> 00:00:32,010
+You sign in. Claude does the clicking: it runs the report,
+
+9
+00:00:32,020 --> 00:00:33,885
+opens each student's page,
+
+10
+00:00:33,895 --> 00:00:36,705
+and saves the files in folders on your Mac.
+
+11
+00:00:37,525 --> 00:00:39,555
+This course sets it up from nothing,
+
+12
+00:00:39,565 --> 00:00:42,130
+then practises on a made-up school system,
+
+13
+00:00:42,140 --> 00:00:44,675
+so nothing real is touched while you learn.
+
+14
+00:00:45,495 --> 00:00:48,225
+You need four things: a Mac, Google Chrome,
+
+15
+00:00:48,235 --> 00:00:50,875
+the Claude desktop app, and a paid Claude plan,
+
+16
+00:00:50,885 --> 00:00:53,175
+such as Pro, Max or Team.
+
+17
+00:00:53,185 --> 00:00:55,095
+The free plan is not enough.
+
+18
+00:00:55,915 --> 00:00:59,445
+Behind the scenes, Tandem's panel works through Claude Code,
+
+19
+00:00:59,455 --> 00:01:01,945
+a version of Claude that lives in the Terminal,
+
+20
+00:01:01,955 --> 00:01:04,482
+the Mac's window for typed commands.
+
+21
+00:01:04,492 --> 00:01:06,808
+You install it once and sign in.
+
+22
+00:01:06,818 --> 00:01:09,490
+After today, Tandem runs it for you.
+
+23
+00:01:10,310 --> 00:01:13,740
+Open the Terminal: press Command and Space, type Terminal,
+
+24
+00:01:13,750 --> 00:01:15,160
+and press Return.
+
+25
+00:01:15,680 --> 00:01:17,860
+The install command is one line,
+
+26
+00:01:17,870 --> 00:01:20,947
+on the Claude Code page of claude.com.
+
+27
+00:01:20,957 --> 00:01:24,730
+Copy it there, paste it into the Terminal, and press Return.
+
+28
+00:01:25,250 --> 00:01:28,517
+Pasting a command you did not write should give you pause.
+
+29
+00:01:28,527 --> 00:01:30,880
+This one comes from Anthropic's own site,
+
+30
+00:01:30,890 --> 00:01:32,793
+and that is the habit to keep:
+
+31
+00:01:32,803 --> 00:01:36,075
+install commands only from the maker's own page.
+
+32
+00:01:36,695 --> 00:01:39,025
+For a while, nothing seems to happen.
+
+33
+00:01:39,035 --> 00:01:41,288
+It shows no progress while it downloads,
+
+34
+00:01:41,298 --> 00:01:43,695
+so leave the window open and wait.
+
+35
+00:01:45,615 --> 00:01:49,715
+When it is done, it says so: Claude Code successfully installed.
+
+36
+00:01:50,535 --> 00:01:51,778
+Now sign in.
+
+37
+00:01:51,788 --> 00:01:55,440
+Open a new Terminal window with Command and N, type claude,
+
+38
+00:01:55,450 --> 00:01:56,860
+and press Return.
+
+39
+00:01:57,380 --> 00:01:59,435
+If it answers command not found,
+
+40
+00:01:59,445 --> 00:02:01,748
+look back at the installer's message.
+
+41
+00:02:01,758 --> 00:02:05,355
+Under Setup notes, it prints a fix to copy and run.
+
+42
+00:02:05,975 --> 00:02:09,305
+The first time, Claude Code asks how the text should look,
+
+43
+00:02:09,315 --> 00:02:11,093
+and then how you sign in.
+
+44
+00:02:11,103 --> 00:02:15,118
+The answer already marked is right both times, so press Return,
+
+45
+00:02:15,128 --> 00:02:16,550
+and Return again.
+
+46
+00:02:17,070 --> 00:02:20,062
+Your browser opens a Claude sign-in page.
+
+47
+00:02:20,072 --> 00:02:23,195
+Sign in with your paid account and approve access.
+
+48
+00:02:23,815 --> 00:02:26,557
+Back in the Terminal, it says Login successful.
+
+49
+00:02:26,567 --> 00:02:27,915
+You are signed in.
+
+50
+00:02:28,435 --> 00:02:30,077
+A few short notes follow.
+
+51
+00:02:30,087 --> 00:02:32,265
+Read each one and press Return.
+
+52
+00:02:32,275 --> 00:02:35,453
+The last screen asks whether you trust this folder.
+
+53
+00:02:35,463 --> 00:02:38,778
+Tandem does not need that, so leave the answer already marked,
+
+54
+00:02:38,788 --> 00:02:41,260
+No, exit, and press Return.
+
+55
+00:02:41,880 --> 00:02:44,948
+It prints a line saying Claude Code did not start.
+
+56
+00:02:44,958 --> 00:02:47,460
+That is expected. You are signed in,
+
+57
+00:02:47,470 --> 00:02:49,480
+and that is all Tandem needs.
+
+58
+00:02:50,200 --> 00:02:52,180
+Claude Code keeps itself up to date,
+
+59
+00:02:52,190 --> 00:02:54,055
+so you can close the Terminal.
+
+60
+00:02:54,065 --> 00:02:57,950
+Next: one more small install, then Tandem itself.
