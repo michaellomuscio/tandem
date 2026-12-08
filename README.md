@@ -251,7 +251,7 @@ If the window is there but the panel is not, see [If something goes wrong](#if-s
 
 A quick tour of the panel:
 
-- **The box at the top** says who has control. **Take over** stops Claude at once. **Hand back** lets it carry on.
+- **The box at the top** says who has control. **Take over** stops Claude at once. **Hand back to Claude** lets it carry on.
 - **Claude** is where you ask for things. A switch at its top reads **Chat** and **Terminal**. Leave it on **Chat**.
 - **Routines** holds the jobs you have saved.
 - **Sites** shows which sign-ins Tandem is keeping an eye on, and lets you limit what Claude may do on the site you are looking at.
@@ -269,7 +269,7 @@ Tandem comes with a practice site: a made-up admissions portal called Practice A
 From here on you type in the **Tandem panel**, inside the Tandem window, and not in the Claude app. Asking in the app also works, but the panel shows each step as it happens.
 
 1. Look at the **Claude** tab of the panel. Under the three numbered steps is a line that begins *Or try it first*. Click the underlined words **open the practice site** in that line. The portal's sign-in page opens.
-2. **Sign in yourself.** Type any email address (a made-up one is fine) and the password `practice`, then click **Sign in**. Signing in is always your job: Claude never types a password.
+2. **Sign in yourself.** Type any email address (a made-up one is fine) and the password `practice`, then click **Sign in**. The portal's dashboard opens, with **Dashboard**, **Applicants** and **Reports** along its top. Signing in is always your job: Claude never types a password.
 
    <p align="center"><img src="docs/images/practice-sign-in.jpg" width="820" alt="The practice portal's sign-in page in the Tandem browser, with a made-up email address typed in and the password box filled."></p>
 
@@ -289,7 +289,7 @@ That is the whole idea. You asked in plain words, Claude did the clicking, and a
 
 Three more things to try while you are here:
 
-- While Claude is working, press **Take over**. It stops at once. **Hand back** lets it carry on.
+- While Claude is working, press **Take over**. It stops at once. **Hand back to Claude** lets it carry on.
 - Ask for something else in your own words. For example: *Save every document for the first five applicants, in a folder named for each one.*
 - If the box at the top of the panel shows **Approve** and **Deny**, Claude is asking before it presses something that looks like it cannot be undone. On the practice site either answer is safe.
 
