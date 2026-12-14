@@ -1,8 +1,10 @@
-# Use Tandem with ChatGPT desktop and Codex on your Mac
+# Use Tandem on your Mac from ChatGPT or Codex
 
 Ask for a job in a **local** conversation in ChatGPT desktop or Codex. Tandem opens a dedicated Chrome window on your Mac. Watch the job there, take over to sign in, and review requests before allowing changes.
 
-This connection uses the Mac's local MCP settings. It needs no API key, public server or phone relay. It does not add a connector to ChatGPT web, cloud tasks or the iPhone app. You need a desktop version and account that allow local MCP tools. If your workspace manages tools, its permissions still apply.
+To [use ChatGPT on iPhone](#use-chatgpt-on-iphone), connect to that same Mac conversation through **Codex** in ChatGPT. Tandem uses the Mac's local MCP settings. It needs no API key, public server or separate iPhone installation. An ordinary mobile chat or a cloud task without access to this Mac cannot see its local tools. Your account and workspace must allow local tools.
+
+**Already set up on the Mac?** Wait for jobs to finish. In your original Tandem folder run `./bin/tandem.js --openai stop` before updating. This closes the OpenAI browser. Keep your Tandem folder at the same path when installing the update, then rerun `sh install.sh --openai` and restart ChatGPT. If you moved the folder, edit the existing **tandem** server to point to the new `src/openai.js`. The installer won't overwrite an entry that points elsewhere. Leave Claude's installation in place.
 
 ## Set up once
 
@@ -21,6 +23,35 @@ This connection uses the Mac's local MCP settings. It needs no API key, public s
    **With ChatGPT desktop alone**, use **Settings → MCP servers → Add server**. Choose **STDIO**. Copy the exact values printed by the installer. Set the name to `tandem`, the command to the full path to Node, and the single argument to the full path to `src/openai.js`. Keep the path together even if it has spaces. Save and select **Restart**.
 
 5. In a local desktop Work or Codex conversation, use `/mcp` to check that **tandem** is enabled. The chat box inside the existing Claude window still talks to Claude.
+
+## Use ChatGPT on iPhone
+
+Do the [Mac setup](#set-up-once) first. Update **ChatGPT** on your Mac and iPhone. You'll need Codex access and the same account and workspace on both devices. A managed workspace may require your administrator to enable Remote Control. Availability varies by rollout. [OpenAI's connection guide](https://developers.openai.com/codex/remote-connections/) covers the current requirements.
+
+1. **On your Mac**, open ChatGPT desktop and go to **Settings → Connections → Control this Mac → Set up** (or **Add**). Complete any verification. Pairing starts in the desktop app, even if you installed Tandem with the Codex CLI.
+2. **On your iPhone**, scan the QR code displayed by ChatGPT on your Mac. Finish pairing in ChatGPT. Keep the QR code private.
+3. **On the Mac**, open **Start → Set up and test iPhone access** in the OpenAI Tandem panel. You can also open the test from Terminal in the Tandem folder.
+
+   ```sh
+   ./bin/tandem.js --openai phone
+   ```
+
+   Leave the **Tandem phone check** tab open. If you have control, hand it back. The local test page needs no website credentials. It observes the result of a click and has no access to the pairing process. If you block unlisted sites, check the policy for `127.0.0.1` before testing.
+4. **On your iPhone**, open **ChatGPT → Codex** (older versions may say **Remote**). Choose **your Mac** as the host. Open the project and conversation where you verified Tandem on the Mac. Send this request.
+
+   > Use only Tandem. In the Tandem phone check tab, click Show test phrase once and tell me the phrase.
+
+5. **Compare the reply with the Mac screen.** A matching phrase means the request reached that browser. For a second test, try the [practice report](#try-a-report-with-made-up-students) from your phone. The CSV will be in **Results** on your Mac.
+
+**Optional approval test.** Enable the one-time approval setting described below, then ask “Use Tandem to click Confirm test once in the Tandem phone check tab.” Under the default site rules you should get a request to review. Deny the first request and check that **Test clicks** stays at zero. Ask again and approve once. The counter should reach one. If only the Mac shows a request, use the panel there. This test only changes a counter in that tab.
+
+### While you're away
+
+- Leave ChatGPT desktop running, signed in, online and awake. Plug the Mac in and enable **Keep this Mac awake** under **Connections** if available. On a MacBook, leave the lid open unless you have an external display connected. The paired device can access other permitted resources on the host. Review permissions and remove unused devices under **Connections**. Tandem needs no public port or additional Computer Use permission.
+- Sign in to sites on the Mac in advance. For a password, MFA, CAPTCHA, expired session or manual takeover, return to the Mac and hand back control when ready. Never send login information in chat.
+- **Approvals** are handled on the Mac by default. For an optional one-time form, select **Allow one-time approvals in ChatGPT or Codex** under **Start**. This trusts all form-capable MCP clients using that OpenAI profile to answer requests. Enable it only for trusted clients. Mobile form display depends on the app and workspace. If the form doesn't appear or expires, check the Mac panel. Permission to call a tool and a chat message saying “yes” do not approve a Tandem action.
+- **If the phone disconnects**, a running job may continue on the Mac. Return to the same Mac and thread. Ask “Use Tandem to check status, take a fresh snapshot and check downloads. Tell me what finished before doing anything else.” Check **Results** before repeating a submission. Use **Take over** on the Mac to stop further steps. A canceled tool request cannot undo a click or transfer that already happened.
+- **If the Mac is missing**, check the account, workspace, app versions, host power and **Connections** settings. If the Mac appears but Tandem is missing, try the same conversation on the Mac, verify the server under **MCP servers**, and restart the app after configuration changes.
 
 ## Try a report with made-up students
 
@@ -67,4 +98,4 @@ See [OpenAI's local MCP setup](https://developers.openai.com/codex/mcp/) for des
 
 ## For contributors
 
-Run `npm ci` and `npm test` for installer, profile isolation, browser, data and panel tests. With Codex CLI installed, run `npm run test:codex` to exercise all 39 tools through the Codex app server. That test uses the experimental app-server interface, a temporary home and local fixtures. It needs no model turn. On macOS, also try the practice prompt in the signed-in desktop app and repeat it in Claude. Verify both windows, separate sign-ins, denial, takeover and the downloaded file.
+Run `npm ci` and `npm test` for installer, profile isolation, browser, data, panel and cancellation tests. With Codex CLI installed, run `npm run test:codex` for all 39 tools and `npm run test:remote` for two clients sharing a running thread, reconnecting and answering approval forms. These tests use the experimental Codex app-server interface, temporary homes, local fixtures and scripted clients. They don't use a model or test Apple's camera, account pairing, the iPhone UI or the remote service. On macOS, also pair a real phone, try the phone check, then run the practice report from both ChatGPT and Claude. Verify separate sign-ins, denial, takeover and the downloaded file.

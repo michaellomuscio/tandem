@@ -7,7 +7,7 @@ import {
   changesSince, afterAction, logEvent, noteActivity, labelOf, focusIsSensitive, HANDS_OFF, gateClick, needApproval, requireAct,
   requireAccess, askForUser, waitUntil, takeNote, shot, friendly, problemsSince, assessRisk,
   saveDirOf, moveFile, isTab, frontTab, noteFile, movedFile, fileShown, VIEWER,
-  allowedByRoutine,
+  allowedByRoutine, pendingApproval,
   onChange,
 } from './core.js';
 import { isSensitiveElement, clickInfo, enterInfo, readElement, findByText, fieldPurpose } from './pageside.js';
@@ -75,6 +75,9 @@ export function finishRoutine(session, { name, report = '', ok = true, started =
   return { files, summary, folder: result.folder };
 }
 
+const actionSummary = (a) => `${a.what} on ${a.host}${a.tab ? ' (tab ' + a.tab + ')' : ''}`;
+const denialText = (a) => `The user said no to ${actionSummary(a)}. Do not retry. Ask the user what they want.`;
+
 export const TOOLS = {
   status: {
     tab: 'none', free: true, passive: true,
@@ -84,8 +87,12 @@ export const TOOLS = {
         const mine = S.reasons.find((r) => r.sessionId === ctx.session.id);
         lines.push(mine ? `The user is in control (you asked: ${mine.reason}). Wait with wait_for_user.` : 'The user has taken control. Do nothing in the browser until they hand back (wait_for_user).');
       } else lines.push(`${ASSISTANT} may drive the browser.`);
+      if (OPENAI) {
+        pendingApproval();
+        for (const a of ctx.session.denials || []) lines.push(denialText(a));
+      }
       for (const a of S.approvals.filter((x) => x.sessionId === ctx.session.id)) {
-        lines.push(a.status === 'pending' ? `Waiting for the user to approve: ${a.what} on ${a.host}.` : `Approved by the user (make the same call again within 10 minutes): ${a.what} on ${a.host}.`);
+        lines.push(a.status === 'pending' ? `Waiting for the user to approve: ${actionSummary(a)}.` : `Approved by the user (make the same call again within 10 minutes): ${actionSummary(a)}.`);
       }
       const recs = [...S.pages.values()].filter(isTab);
       const front = recs.length ? await frontTab() : null;
@@ -530,8 +537,9 @@ export const TOOLS = {
       const ms = Math.min(Math.max(Number(wait_seconds) || 0, 0), 120) * 1000;
       const mine = (d) => !d.owner || d.owner === ctx.session.id;
       if (ms) {
-        await waitUntil(() => ctx.cancelled || (S.downloads.some((d) => mine(d) && d.at > t0 - 20000 && d.state !== 'downloading') && !S.downloads.some((d) => mine(d) && d.state === 'downloading')), ms);
+        await waitUntil(() => ctx.cancelled || (OPENAI && S.mode !== 'claude') || (S.downloads.some((d) => mine(d) && d.at > t0 - 20000 && d.state !== 'downloading') && !S.downloads.some((d) => mine(d) && d.state === 'downloading')), ms);
       }
+      if (OPENAI) guard(ctx);
       const here = saveDirOf(ctx.session);
       const items = S.downloads.filter(mine).slice(-15).reverse();
       if (!items.length) return text(`No downloads yet${ms ? ` (waited ${Math.round((Date.now() - t0) / 1000)}s)` : ''}. Files this browser downloads for you are saved in ${here}.`);
@@ -586,6 +594,7 @@ export const TOOLS = {
         requireAct(ctx, rec, 'accept dialogs');
         await needApproval(ctx, rec, 'accept the next confirmation dialog');
       }
+      if (OPENAI) guard(ctx);
       rec.nextDialog = { accept: !!accept, until: Date.now() + 60000 };
       logEvent(ctx, rec, 'expect_dialog', accept ? 'accept' : 'dismiss');
       return text(`The next confirmation dialog on this tab (within a minute) will be ${accept ? 'accepted' : 'dismissed'}. Now do the step that brings it up.`);
@@ -712,22 +721,27 @@ export const TOOLS = {
     tab: 'none', free: true, passive: true,
     async fn({ timeout_seconds }, ctx) {
       const limit = Math.min(Math.max(Number(timeout_seconds) || 50, 1), OPENAI ? 50 : 110) * 1000;
-      const mine = () => S.approvals.some((a) => a.sessionId === ctx.session.id && a.status === 'pending');
+      const mine = () => {
+        if (OPENAI) pendingApproval();
+        return S.approvals.some((a) => a.sessionId === ctx.session.id && a.status === 'pending');
+      };
+      const approved = () => S.approvals.filter((a) => a.sessionId === ctx.session.id && a.status === 'approved' && !a.used);
       const waitingOn = S.mode !== 'claude' ? 'control' : mine() ? 'approval' : '';
-      await waitUntil(() => S.mode === 'claude' && !mine(), limit);
-      const out = [];
-      const denied = ctx.session.denial;
-      if (denied) {
-        delete ctx.session.denial;
-        out.push(`The user said no to ${denied.what} on ${denied.host}. Do not retry. Ask the user what they want.`);
-      }
+      await waitUntil(() => ctx.cancelled || (S.mode === 'claude' && (!mine() || (OPENAI && (ctx.session.denials?.length || approved().length)))), limit);
+      if (ctx.cancelled) return fail('Stopped waiting.');
+      const denied = ctx.session.denials || [];
+      delete ctx.session.denials;
+      const out = denied.map(denialText);
       if (S.mode !== 'claude') out.push('The user still has control. Wait longer (call wait_for_user again) or check in with them in the conversation.');
-      else if (mine()) out.push('The user has not answered the approval request yet. Wait longer (call wait_for_user again) or ask them in the conversation.');
-      else if (!denied) {
-        const ok = S.approvals.filter((a) => a.sessionId === ctx.session.id && a.status === 'approved' && !a.used);
-        if (ok.length) out.push(`The user approved: ${ok.map((a) => `${a.what} on ${a.host}`).join('; ')}. Make the same call again now.`);
-        else if (waitingOn === 'approval') out.push('The approval request was answered with no. Do not retry it; ask the user what they want.');
-        else out.push(waitingOn === 'control' ? 'The user handed the browser back. Take a fresh snapshot before acting: the page may have changed.' : `${ASSISTANT} may drive the browser. Nothing is waiting on the user.`);
+      else {
+        const pending = mine();
+        if (pending) out.push('The user has not answered the approval request yet. Wait longer (call wait_for_user again) or ask them in the conversation.');
+        const ok = approved();
+        if (ok.length && (OPENAI || !pending)) out.push(`The user approved: ${ok.map(actionSummary).join('; ')}. Make the same call again now.`);
+        if (!out.length) {
+          if (waitingOn === 'approval') out.push(OPENAI ? 'The approval request is no longer open. Do not retry it. Check status and ask the user what they want.' : 'The approval request was answered with no. Do not retry it; ask the user what they want.');
+          else out.push(waitingOn === 'control' ? 'The user handed the browser back. Take a fresh snapshot before acting: the page may have changed.' : `${ASSISTANT} may drive the browser. Nothing is waiting on the user.`);
+        }
       }
       const note = takeNote(ctx.session);
       if (note) out.push(`Note the user left for you when handing back (their own words): "${note}"`);

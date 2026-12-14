@@ -10,8 +10,8 @@ import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { HOME, PROFILE, ROUTINES, OUTBOX, ACTIVITY_LOG, OPENAI, ASSISTANT, CLI } from './paths.js';
-import { loadConfig, loadPolicy, savePolicy, loadSites, saveSites, downloadDir, hostOf } from './config.js';
-import { S, sleep, requestPause, resume, decide, ensureBrowser, attach, bringToFront, cleanUrl, writeStartPage, getSession, onChange, isTab, frontTab } from './core.js';
+import { loadConfig, saveConfig, loadPolicy, savePolicy, loadSites, saveSites, downloadDir, hostOf } from './config.js';
+import { S, sleep, requestPause, resume, decide, ensureBrowser, attach, bringToFront, cleanUrl, writeStartPage, getSession, onChange, isTab, frontTab, hooks } from './core.js';
 import { listRoutines, readRoutine, approveRoutine, revokeRoutine, describeRows, writeRoutine, routineFile, checkSaveTo, cleanName, APPROVED } from './routines.js';
 import { schedule, unschedule, scheduleOf } from './schedule.js';
 import { listRuns, recap, buildHtml, logLine, filesOf, folderOf } from './record.js';
@@ -305,6 +305,7 @@ function slowParts() {
     runs: runs.slice(-8).reverse().map((r) => ({ id: r.name, label: r.meta.label || (OPENAI ? ASSISTANT : 'claude'), when: whenOf(r.events[0].t), recap: recap(r).replace(/^Session [^:]*: /, '') })),
     results,
     notify: { mac: !!cfg.notify.mac, telegram: telegramReady() },
+    openaiApprovalPrompts: OPENAI && cfg.openaiApprovalPrompts === true,
     claude: claude && { found: !!claude.path && !!findNode(), via: claude.via, node: !!findNode() },
   };
   P.slowAt = Date.now();
@@ -319,6 +320,7 @@ function buildState() {
     type: 'state',
     version: VERSION,
     openai: OPENAI,
+    openaiApprovalPrompts: slow.openaiApprovalPrompts,
     assistant: ASSISTANT,
     mode: S.mode,
     reasons: S.reasons.map((r) => ({ reason: r.reason, who: r.label })),
@@ -558,13 +560,15 @@ function chooseFolder(prompt) {
 }
 
 // Opens the practice portal in a tab of the person's own. Returns its address.
-export async function openPractice() {
+export async function openPractice({ phone = false } = {}) {
   const base = await practiceBase();
   await ensureBrowser();
   const page = await S.context.newPage();
   const rec = attach(page);
-  logLine('you', rec.id, 'user_open', base);
-  try { await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 15000 }); } catch {}
+  const url = base + (phone ? '/phone-check' : '/');
+  logLine('you', rec.id, 'user_open', url);
+  try { await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 }); }
+  catch (e) { if (phone) throw e; }
   await bringToFront(rec, { app: false });
   return base;
 }
@@ -730,6 +734,16 @@ async function onMessage(sid, m) {
         reveal(target, { select: !isDir && !own });
         break;
       }
+      case 'phone-check':
+        if (OPENAI) await openPractice({ phone: true });
+        break;
+      case 'openai-prompts':
+        if (OPENAI && typeof m.enabled === 'boolean') {
+          saveConfig({ ...loadConfig(), openaiApprovalPrompts: m.enabled });
+          if (!m.enabled) hooks.dismissPrompts?.();
+          pushState(true);
+        }
+        break;
       case 'practice-open': {
         await openPractice();
         reply({ type: 'toast', text: 'This is a practice site with made-up people. Sign in with any email and the password: practice' });

@@ -2,6 +2,7 @@
 // before pointing it at a real system, and what the tests and rehearsals run against.
 // It only listens on this computer, and nothing in it is real.
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 import { xlsx, docx } from './xlsx.js';
 
@@ -201,6 +202,9 @@ export function startPractice({ port = 0, seed = 7, delay = 1 } = {}) {
     const body = async () => { let b = ''; for await (const c of req) b += c; return new URLSearchParams(b); };
 
     if (p === '/favicon.ico') return send(204, 'image/x-icon', '');
+    if (p === '/phone-check' && req.method === 'GET') {
+      return send(200, 'text/html; charset=utf-8', readFileSync(new URL('./phone-check.html', import.meta.url)));
+    }
     if (p === '/login') {
       if (req.method === 'POST') {
         const f = await body();

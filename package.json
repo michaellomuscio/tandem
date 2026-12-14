@@ -15,8 +15,9 @@
     "tandem": "bin/tandem.js"
   },
   "scripts": {
-    "test": "node test/install-openai.mjs && node test/profiles.mjs && node test/e2e.mjs && node test/data.mjs && node test/panel.mjs",
+    "test": "node test/install-openai.mjs && node test/profiles.mjs && node test/e2e.mjs && node test/data.mjs && node test/panel.mjs && node test/cancel.mjs",
     "test:codex": "node test/codex.mjs",
+    "test:remote": "node test/remote.mjs && node test/phone-approvals.mjs",
     "postinstall": "node tools/postinstall.js"
   },
   "engines": {

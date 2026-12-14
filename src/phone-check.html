@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tandem phone check</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f6f8; --card: white; --ink: #1c1c22; --soft: #545460; --accent: #6344c9; --wash: #f1edff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #17171c; --card: #212128; --ink: #ececf2; --soft: #c1bfd0; --accent: #b8a4ff; --wash: #35304b; }
+  }
+  body { margin: 0; padding: 5vh 4vw; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 36rem; margin: auto; padding: clamp(1rem,4vw,2.5rem); background: var(--card); border-radius: 20px; }
+  header { font-weight: 650; color: var(--accent); }
+  h1 { font-size: clamp(1.6rem,4vw,2rem); letter-spacing: -0.035em; margin: .4rem 0; }
+  ol { padding-inline-start: 1.3rem; }
+  li { padding: .3rem 0 .3rem .35rem; }
+  li::marker { font-weight: 650; color: var(--accent); }
+  blockquote { padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 12px; background: var(--wash); user-select: all; }
+  button { border-radius: 9px; border: 0; background: var(--accent); color: var(--card); font: inherit; font-weight: 600; padding: .7rem 1rem; cursor: pointer; }
+  output { display: block; font-size: 1.6rem; font-weight: 700; margin-top: .5rem; }
+  section { margin-top: 1.5rem; border-top: 1px solid var(--wash); }
+  h2 { margin-bottom: .3rem; font-size: 1.05rem; }
+  #confirm { margin: .8rem .6rem 0 0; color: var(--accent); background: var(--wash); }
+  p { font-size: .9rem; color: var(--soft); margin-bottom: 0; }
+</style>
+<main>
+  <header>Tandem &nbsp; / &nbsp; iPhone setup</header>
+  <h1>Try a request from your iPhone</h1>
+  <ol>
+    <li>In ChatGPT on this Mac, open <strong>Settings → Connections → Control this Mac</strong>. Choose <strong>Set up</strong> or <strong>Add</strong> and scan the QR code with your iPhone. Use the same account and workspace on both devices.</li>
+    <li>In ChatGPT on your iPhone, open <strong>Codex</strong> (or <strong>Remote</strong>). Select <strong>this Mac</strong> and open a conversation with Tandem enabled.</li>
+    <li>Leave this tab open and hand back control if needed. Send the following request from your phone.</li>
+  </ol>
+  <blockquote>Use only Tandem. In the Tandem phone check tab, click Show test phrase once and tell me the phrase.</blockquote>
+  <button type="button">Show test phrase</button>
+  <output aria-live="polite"></output>
+  <p>Let Tandem click the button. If the reply matches the phrase shown here, the request reached this browser. The phrase is random and has no access privileges.</p>
+  <section hidden>
+    <h2>Optional approval check</h2>
+    <p>Ask Tandem to click “Confirm test” in this tab. With the default site rules, Tandem asks first. Deny once, then try again and approve. Only this local counter changes. Check the Mac panel if no form appears on your phone.</p>
+    <button type="button" id="confirm">Confirm test</button>
+    <span aria-live="polite">Test clicks <strong id="count">0</strong></span>
+  </section>
+</main>
+<script>
+  const pick = (words) => words[Math.floor(Math.random() * words.length)];
+  document.querySelector('button').addEventListener('click', () => {
+    const color = pick(['Violet', 'Indigo', 'Silver', 'Coral', 'Green', 'Amber']);
+    const bird = pick(['Robin', 'Finch', 'Heron', 'Sparrow', 'Lark', 'Owl']);
+    document.querySelector('output').textContent = color + ' ' + bird + ' ' + Math.floor(100 + 900 * Math.random());
+    document.querySelector('section').hidden = false;
+  });
+  document.querySelector('#confirm').addEventListener('click', () => {
+    document.querySelector('#count').textContent++;
+  });
+</script>
+</html>

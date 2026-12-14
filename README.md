@@ -4,6 +4,8 @@
 
 **Using ChatGPT desktop or Codex?** [Follow the Mac setup and try a practice report](OPENAI.md). The new connection uses a separate browser profile. The steps below cover Claude, including the built-in chat and scheduled routines.
 
+**Using ChatGPT on iPhone?** [Pair your phone with your Mac and test the connection](OPENAI.md#use-chatgpt-on-iphone). The browser and downloads stay on the Mac. You'll need access to Codex in ChatGPT.
+
 > **Not a technical person? You are in the right place.** This page is on GitHub, a website where software is shared. You do not need a GitHub account, and you can ignore the list of files at the top of the page. Everything you need is in the links and steps below.
 
 <p align="center">

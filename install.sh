@@ -55,6 +55,7 @@ fi
 if [ "$1" = "--openai" ] || [ "$1" = "--both" ]; then
   say ""
   node "$here/tools/connect-openai.mjs"
+  say "  $cli --openai phone       connect ChatGPT on your iPhone and check this Mac"
   say "  $cli --openai practice    try a job in the separate ChatGPT / Codex browser"
   if [ "$1" = "--openai" ]; then exit 0; fi
 fi

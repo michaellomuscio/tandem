@@ -9,15 +9,28 @@ import { findNode } from './where.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export function rpcOnce(method, params = {}, timeoutMs = 330000) {
+export function rpcOnce(method, params = {}, timeoutMs = 330000, options = {}) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify({ method, params });
     const req = http.request(
-      { socketPath: SOCK, path: '/rpc', method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } },
+      { socketPath: SOCK, path: '/rpc', method: 'POST', signal: options.signal, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } },
       (res) => {
         let data = '';
         res.setEncoding('utf8');
-        res.on('data', (c) => (data += c));
+        res.on('error', reject);
+        res.on('data', (c) => {
+          data += c;
+          // Only a call with a live approval form has intermediate lines.
+          // The last, unterminated JSON value is the normal tool result.
+          if (res.headers['content-type'] !== 'application/x-ndjson') return;
+          let end;
+          while ((end = data.indexOf('\n')) >= 0) {
+            const line = data.slice(0, end);
+            data = data.slice(end + 1);
+            try { options.onApproval?.(JSON.parse(line).prompt); }
+            catch { req.destroy(new Error('Invalid approval message from Tandem')); return; }
+          }
+        });
         res.on('end', () => {
           try { resolve(JSON.parse(data)); } catch (e) { reject(new Error('Bad reply from the Tandem daemon')); }
         });
@@ -66,7 +79,8 @@ export async function ensureDaemon() {
   throw new Error(`The Tandem daemon did not start. See ${DAEMON_LOG}`);
 }
 
-export async function rpc(method, params = {}, timeoutMs) {
+export async function rpc(method, params = {}, timeoutMs, options = {}) {
   await ensureDaemon();
-  return rpcOnce(method, params, timeoutMs);
+  options.signal?.throwIfAborted();
+  return rpcOnce(method, params, timeoutMs, options);
 }

@@ -540,6 +540,14 @@ try {
     await until(() => vis('btnDeny'));
     await pclick('#btnDeny');
     check('OpenAI requests still require local approval', /The user said no/.test(textOf(await click)) && !/deleted/.test(textOf(await o.call('snapshot'))));
+    const enabled = () => JSON.parse(fs.readFileSync(path.join(dir, 'config.json'))).openaiApprovalPrompts === true;
+    check('client approval forms start off', !enabled() && !await pev("document.getElementById('openaiApprovalPrompts').checked"));
+    await pclick('#openaiApprovalPrompts');
+    check('the user can opt in to client approval forms', !!await until(() => enabled()));
+    await pclick('#openaiApprovalPrompts');
+    check('the user can turn client approval forms back off', !!await until(() => !enabled()));
+    await pclick('#phoneCheck');
+    check('the panel opens the local phone check', !!await until(async () => /Tandem phone check/.test(textOf(await o.call('status')))));
     await pclick('#openaiPractice');
     check('the OpenAI panel opens the practice site', !!await until(async () => /Sign in · Practice Academy/.test(textOf(await o.call('status')))));
     await o.call('save_routine', { name: 'sample', instructions: 'Read the heading.' });

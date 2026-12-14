@@ -46,7 +46,7 @@ export const S = {
 
 // Other parts of the daemon (the side panel) hook in here without the core knowing them.
 export const onChange = new Set();
-export const hooks = { connected: null, panel: null, front: null };
+export const hooks = { connected: null, panel: null, front: null, dismissPrompts: null };
 const changed = () => { for (const fn of onChange) { try { fn(); } catch {} } };
 
 export const text = (t) => ({ content: [{ type: 'text', text: t }] });
@@ -115,11 +115,50 @@ const labelOfSession = (id) => (S.sessions.get(id) || {}).label || 'another sess
 
 // ---------------------------------------------------------------- badge
 
-function pendingApproval() {
+// A pending request can outlive its HTTP call while the user considers it.
+// Signal 0 only checks that the original local MCP process still exists.
+function clientGone(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return false; } catch { return true; }
+}
+
+export function pendingApproval() {
   const now = Date.now();
-  for (const a of S.approvals) if (a.status === 'pending' && now - a.createdAt > 30 * 60000) a.status = 'expired';
+  let expired = false;
+  for (const a of S.approvals) {
+    if ((a.status === 'pending' && now - a.createdAt > 30 * 60000) || (OPENAI && clientGone(a.clientPid))) {
+      a.status = 'expired';
+      if (OPENAI) { cancelReminders('approval:' + a.id); expired = true; }
+    }
+  }
   S.approvals = S.approvals.filter((a) => a.status === 'pending' || (a.status === 'approved' && !a.used && now - a.decidedAt < 10 * 60000));
+  // This function also runs inside a badge update, so refresh after it returns.
+  if (expired) queueMicrotask(() => { broadcast(); wake(); });
   return S.approvals.find((a) => a.status === 'pending') || null;
+}
+
+// Clean up orphaned buttons and reminders even if the browser is idle.
+let approvalTimer;
+function watchApprovals() {
+  if (approvalTimer) return;
+  approvalTimer = setInterval(() => {
+    pendingApproval();
+    if (!S.approvals.length) { clearInterval(approvalTimer); approvalTimer = null; }
+  }, 2000);
+  approvalTimer.unref();
+}
+
+export function cancelStep(ctx) {
+  ctx.cancelled = true;
+  if (!OPENAI) return;
+  const a = ctx.approval;
+  if (a && !a.used && S.approvals.includes(a)) {
+    a.status = 'cancelled';
+    cancelReminders('approval:' + a.id);
+    pendingApproval();
+    broadcast();
+  }
+  wake();
 }
 
 function badgePayload() {
@@ -181,10 +220,29 @@ export function waitUntil(test, ms) {
 
 // ---------------------------------------------------------------- control
 
+// Takeover ends all one-time permissions. Navigation or closing a tab only
+// invalidates grants for that tab, including unused ones between tool calls.
+function invalidateApprovals(tab) {
+  let invalidated = false;
+  for (const a of S.approvals) {
+    if (tab && a.tab !== tab) continue;
+    if (a.status !== 'pending' && (a.status !== 'approved' || a.used)) continue;
+    a.status = tab ? 'changed' : 'cancelled';
+    invalidated = true;
+    cancelReminders('approval:' + a.id);
+  }
+  for (const rec of S.pages.values()) if (!tab || rec.id === tab) rec.nextDialog = null;
+  if (invalidated) {
+    pendingApproval();
+    if (tab) { broadcast(); wake(); } // the takeover paths do this themselves
+  }
+}
+
 export function requestPause(by) {
   if (S.mode !== 'claude') return;
   // A step already under way gets to stop cleanly before the badge says "you're in control".
   S.mode = S.inflight > 0 ? 'pausing' : 'user';
+  if (OPENAI) invalidateApprovals();
   logLine('-', '-', 'TAKEOVER', `by ${by}`);
   broadcast();
   wake();
@@ -219,10 +277,12 @@ export function askForUser(session, reason) {
   S.reasons.push({ sessionId: session.id, label: session.label, reason: why });
   if (S.mode === 'claude') {
     S.mode = S.inflight > 0 ? 'pausing' : 'user';
+    if (OPENAI) invalidateApprovals();
     logLine(session.label, '-', 'TAKEOVER', `asked by ${ASSISTANT}: ${why}`);
   }
   recordEvent(session, { action: 'takeover', say: `asked you to step in: ${quote(why)}` });
   broadcast();
+  if (OPENAI) wake();
   const msg = `${ASSISTANT} (${session.label}) needs you in the Tandem browser: ${why}`;
   notify({ text: msg, kind: 'takeover' }).catch(() => {});
   remind('takeover', msg);
@@ -267,8 +327,11 @@ export function allowedByRoutine(ctx, rec, what) {
 }
 
 export async function needApproval(ctx, rec, what) {
+  if (OPENAI) guard(ctx);
   const host = hostOf(rec.page.url()) || 'this page';
-  const key = [ctx.session.id, rec.id, what, host].join('|');
+  const key = OPENAI
+    ? JSON.stringify([ctx.session.id, rec.id, what, rec.page.url(), ctx.actionKey])
+    : [ctx.session.id, rec.id, what, host].join('|');
   if (allowedByRoutine(ctx, rec, what)) return;
   pendingApproval();
   let a = S.approvals.find((x) => x.key === key);
@@ -278,16 +341,21 @@ export async function needApproval(ctx, rec, what) {
   }
   if (!a) {
     a = { id: Math.random().toString(36).slice(2, 8), key, sessionId: ctx.session.id, who: ctx.session.label, what, host, status: 'pending', createdAt: Date.now() };
+    if (OPENAI) { a.clientPid = ctx.clientPid; a.tab = rec.id; watchApprovals(); }
     S.approvals.push(a);
     logLine(ctx.session.label, rec.id, 'APPROVAL?', `${what} on ${host}`);
     broadcast();
-    const msg = `${ASSISTANT} (${ctx.session.label}) wants to ${what} on ${host}. Approve or deny in the Tandem browser, or run: ${CLI} approve`;
+    const msg = `${ASSISTANT} (${ctx.session.label}) wants to ${what} on ${host}. Approve or deny in the Tandem browser, or run: ${CLI} approve${OPENAI ? ' ' + a.id : ''}`;
     notify({ text: msg, kind: 'approval', approvalId: a.id }).catch(() => {});
     remind('approval:' + a.id, msg);
+    if (OPENAI) ctx.onApproval?.(a);
   }
+  if (OPENAI) ctx.approval = a;
   // Leave time for the client to receive a pending result before Codex's
   // default one-minute tool deadline. wait_for_user can then continue safely.
   await waitUntil(() => a.status !== 'pending' || S.mode !== 'claude' || ctx.cancelled, OPENAI ? 40000 : 90000);
+  if (a.status === 'changed') throw new Refuse('That tab changed or closed. Its approval is no longer valid. Check status before continuing.');
+  if (OPENAI && (ctx.cancelled || a.status === 'cancelled' || a.status === 'expired')) throw new Halt();
   if (a.status === 'approved') {
     a.used = true;
     return;
@@ -314,7 +382,9 @@ export function decide(id, yes, by) {
   const s = S.sessions.get(a.sessionId);
   // If the call already returned, a denial can arrive between that reply and
   // wait_for_user. Remember it even after the badge drops the pending request.
-  if (OPENAI && s && !yes && a.awaitingFollowUp) s.denial = a;
+  if (OPENAI && s && !yes && a.awaitingFollowUp) {
+    (s.denials ||= []).push({ what: a.what, host: a.host, tab: a.tab });
+  }
   if (s) recordEvent(s, { action: 'approval', host: a.host, say: `asked to ${a.what}: you ${yes ? 'approved' : 'said no'}` });
   if (!yes) setTimeout(() => { S.approvals = S.approvals.filter((x) => x !== a); }, 120000);
   broadcast();
@@ -519,8 +589,12 @@ export function attach(page, owner = null) {
     status: 0,
   };
   S.pages.set(page, rec);
+  if (OPENAI) page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) invalidateApprovals(rec.id);
+  });
   page.on('close', () => {
     S.pages.delete(page);
+    if (OPENAI) invalidateApprovals(rec.id);
     setTimeout(() => { for (const [k, v] of S.frameOwner) if (v === rec) S.frameOwner.delete(k); }, 60000);
     for (const s of S.sessions.values()) if (s.current === rec) s.current = null;
   });

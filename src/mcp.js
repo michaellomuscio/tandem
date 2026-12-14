@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { rpc } from './client.js';
+import { requestApproval, answerApproval } from './approval-prompts.js';
 import { OPENAI, ASSISTANT } from './paths.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -24,7 +25,8 @@ const allow = (process.env.TANDEM_ALLOW_SITES || '').split(',').map((s) => s.tri
 if (allow.length || process.env.TANDEM_MODE === 'read') SESSION.overlay = { allowSites: allow, mode: process.env.TANDEM_MODE === 'read' ? 'read' : '' };
 
 const INSTRUCTIONS = `Tandem is a dedicated Chrome window on the user's own computer, separate from their everyday browser. It keeps its own sign-ins between sessions, and the user can watch it and take it over at any time. Your tabs are your own: other ${ASSISTANT} sessions have theirs.${OPENAI ? `
-Use only the Tandem MCP tools for this browser. Never use the shell, computer control or another tool to approve actions, resume control, access the profile, or bypass Tandem. Only the person can give permission. If a call times out, check status and the page before considering a retry. Never repeat an uncertain submission.` : ''}
+Use only the Tandem MCP tools for this browser. Never use the shell, computer control or another tool to approve actions, resume control, access the profile, or bypass Tandem. Only the person can give permission. A chat reply is not a Tandem approval. If no approval form appears, direct the user to the Mac panel. Sign-ins and hand-back happen on the Mac.
+After reconnecting or a timeout, check status, take a fresh snapshot and check saved files before considering a retry. Never repeat an uncertain submission. The browser and saved files are on the Mac even when the user is on a phone.` : ''}
 
 The user's own tabs
 - The user may have pages open in this browser too. status lists every open tab with its title, whose it is and which one they have in front.
@@ -233,14 +235,24 @@ function send(msg) {
   process.stdout.write(JSON.stringify(msg) + '\n');
 }
 
+// Each MCP cancellation belongs to one tool call, even with parallel requests.
+const pendingCalls = new Map();
+let form = false;
+
 async function handle(msg) {
   const { id, method, params } = msg;
+  if (method === undefined) {
+    if (OPENAI) answerApproval(msg);
+    return;
+  }
   const reply = (result) => id !== undefined && send({ jsonrpc: '2.0', id, result });
   const error = (code, message) => id !== undefined && send({ jsonrpc: '2.0', id, error: { code, message } });
   switch (method) {
     case 'initialize':
       // Client names are display hints only. They never select a profile or grant.
       if (OPENAI) {
+        const support = params?.capabilities?.elicitation?.form;
+        form = !!support && typeof support === 'object' && !Array.isArray(support);
         const name = params?.clientInfo?.name || '';
         SESSION.label = /chatgpt/i.test(name) ? 'ChatGPT' : /codex/i.test(name) ? 'Codex' : 'OpenAI';
       }
@@ -254,15 +266,33 @@ async function handle(msg) {
       return reply({});
     case 'tools/list':
       return reply({ tools: TOOLS });
+    case 'notifications/cancelled':
+      if (OPENAI) pendingCalls.get(params?.requestId)?.abort();
+      return;
     case 'tools/call': {
+      if (OPENAI && id === undefined) return;
+      if (OPENAI && pendingCalls.has(id)) return error(-32600, 'Duplicate tool request ID');
       const name = params && params.name;
       if (!TOOLS.some((t) => t.name === name)) return error(-32602, `Unknown tool: ${name}`);
+      const controller = OPENAI ? new AbortController() : null;
+      if (controller) pendingCalls.set(id, controller);
       try {
         // The daemon ends a step that runs too long (20 minutes at most); wait a little longer than that.
-        return reply(await rpc('call', { tool: name, args: (params && params.arguments) || {}, session: SESSION }, 21 * 60000));
+        const session = OPENAI ? { ...SESSION, clientPid: process.pid } : SESSION;
+        const signal = controller?.signal;
+        const onApproval = form ? (prompt) => requestApproval(send, SESSION.id, signal, prompt) : undefined;
+        const result = await rpc('call', { tool: name, args: params.arguments || {}, session, form }, 21 * 60000, { signal, onApproval });
+        if (!controller?.signal.aborted) return reply(result);
       } catch (e) {
+        if (controller?.signal.aborted) return;
         return reply({ content: [{ type: 'text', text: `Tandem is not available: ${e.message}` }], isError: true });
+      } finally {
+        if (controller) {
+          pendingCalls.delete(id);
+          controller.abort(); // dismiss any form already handled on the Mac
+        }
       }
+      return;
     }
     default:
       if (id !== undefined) return error(-32601, `Method not found: ${method}`);

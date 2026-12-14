@@ -37,7 +37,7 @@ What ${ASSISTANT} did
   ${CLI} runs open [n]         Open a session's step-by-step record with pictures (1 = latest)
   ${CLI} downloads             Open the folder where downloads and exports are saved
 
-Trying it out
+Trying it out${OPENAI ? '\n  ' + CLI + ' phone                 Set up and test iPhone access through ChatGPT on this Mac' : ''}
   ${CLI} practice              Open the practice site: a stand-in school portal with made-up
                                applicants, files and reports, to try a job on before a real one
 
@@ -248,6 +248,7 @@ function flags(args) {
 }
 
 async function main() {
+  if (cmd === 'phone' && !OPENAI) die('For the ChatGPT iPhone check, run tandem --openai phone.');
   if (OPENAI && ['run', 'schedule', 'unschedule'].includes(cmd)) {
     die('Automatic runs use Claude Code. Ask ChatGPT or Codex to run an approved routine in your conversation.');
   }
@@ -279,6 +280,7 @@ async function main() {
     case 'approve':
     case 'deny': {
       const r = (await isRunning()) ? await rpcOnce(cmd, { id: rest[0] || '' }) : { ok: false };
+      if (r.error) die(r.error);
       console.log(r.ok ? `${cmd === 'approve' ? 'Approved' : 'Denied'}: ${r.what} on ${r.host}.` : 'Nothing is waiting for your approval.');
       break;
     }
@@ -287,7 +289,10 @@ async function main() {
       const st = await rpcOnce('state');
       console.log(`Control: ${st.mode === 'claude' ? ASSISTANT : st.mode === 'pausing' ? `you (${ASSISTANT} is finishing a step)` : 'you'}`);
       for (const r of st.reasons) console.log(`${ASSISTANT} (${r.who}) needs you: ${r.reason}`);
-      for (const a of st.approvals) console.log(`Waiting for your approval: ${ASSISTANT} (${a.who}) wants to ${a.what} on ${a.host}.  ->  ${CLI} approve | ${CLI} deny`);
+      for (const a of st.approvals) {
+        const id = OPENAI ? ' ' + a.id : '';
+        console.log(`Waiting for your approval: ${ASSISTANT} (${a.who}) wants to ${a.what} on ${a.host}.  ->  ${CLI} approve${id} | ${CLI} deny${id}`);
+      }
       if (!st.browser) { console.log('The browser window is closed. It reopens on next use.'); break; }
       if (st.panel) console.log(`Panel: ${st.panel.status === 'ready' ? (st.panel.open ? 'open' : `closed (${CLI} panel opens it)`) : st.panel.status === 'restart' ? `needs the browser reopened once (${CLI} stop, then ${CLI} show)` : `off${st.panel.reason ? ` (${st.panel.reason})` : ''}`}`);
       console.log(textOf(await rpcOnce('call', { tool: 'status', args: {}, session: { id: 'you', label: 'you' } })).split('\n').slice(1).join('\n'));
@@ -322,6 +327,17 @@ async function main() {
         if (r.outcome && r.outcome.summary) console.log(`      Summary: ${r.outcome.summary}`);
       });
       console.log(`\nOpen one with: ${CLI} runs open <number>`);
+      break;
+    }
+    case 'phone': {
+      const r = await rpc('practice', { phone: true });
+      if (r.error) die(r.error);
+      if (!r.phone) die('An older Tandem is running. When it is idle, run tandem --openai stop, then try again.');
+      console.log(`Tandem phone check is open on this Mac.
+In ChatGPT on the Mac, go to Settings → Connections → Control this Mac to pair your iPhone.
+On iPhone, open ChatGPT → Codex (or Remote), choose this Mac and open a conversation with Tandem enabled.
+Ask “Use only Tandem. In the Tandem phone check tab, click Show test phrase once and tell me the phrase.”
+Compare the reply with the phrase on the Mac. No sign-in to a website is needed.`);
       break;
     }
     case 'practice': {

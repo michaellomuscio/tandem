@@ -73,6 +73,20 @@ try {
   assert.equal(JSON.parse(fs.readFileSync(path.join(openaiHome, 'config.json'))).notify.telegram.tokenFile, path.join(openaiHome, 'telegram.env'));
   console.log('PASS  Same 39 tool schemas, separate cookies, tabs, settings and control sockets');
 
+  assert.throws(() => cli('phone'), /--openai phone/);
+  assert.match(openai('phone'), /Control this Mac/);
+  const tabs = await b.call('status');
+  const tab = tabs.match(/(t\d+) \(opened by the user.*\): Tandem phone check \| http:\/\/127\.0\.0\.1:\d+\/phone-check/)[1];
+  assert.doesNotMatch(await a.call('status'), /Tandem phone check/);
+  const initial = await b.call('snapshot', { tab });
+  const ref = initial.match(/\[(e\d+) button "Show test phrase"/)[1];
+  const phrase = /(?:Violet|Indigo|Silver|Coral|Green|Amber) \w+ \d{3}/;
+  assert.doesNotMatch(initial, phrase);
+  await b.call('click', { tab, ref });
+  const shown = (await b.call('snapshot', { tab })).match(phrase)[0];
+  assert.ok((await b.call('snapshot', { tab })).includes(shown));
+  console.log('PASS  OpenAI-only phone check displays a phrase after a real browser click');
+
   openai('take');
   assert.match(await b.call('snapshot', {}, true), /taken control/);
   assert.match(await a.call('snapshot'), /First portal/);

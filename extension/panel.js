@@ -140,7 +140,10 @@ function render() {
   renderSites();
   renderActivity();
   $('about').textContent = `Tandem ${s.version}. Alerts: ${[s.notify.mac && 'Mac banner', s.notify.telegram && 'Telegram'].filter(Boolean).join(' and ') || 'off'}.`;
-  if (s.openai) return;
+  if (s.openai) {
+    $('openaiApprovalPrompts').checked = s.openaiApprovalPrompts === true;
+    return;
+  }
   renderTermBar();
   $('firstSteps').hidden = s.routines.length > 0 || s.results.length > 0;
   $('chatIntro').hidden = !$('firstSteps').hidden;
@@ -173,6 +176,8 @@ $('practiceOpen').addEventListener('click', practice);
 $('practiceOpen2').addEventListener('click', practice);
 $('practiceOpen3').addEventListener('click', practice);
 $('openaiPractice').addEventListener('click', practice);
+$('phoneCheck').addEventListener('click', () => send({ type: 'phone-check' }));
+$('openaiApprovalPrompts').addEventListener('change', (e) => send({ type: 'openai-prompts', enabled: e.target.checked }));
 
 // ---------------------------------------------------------------- the terminal
 

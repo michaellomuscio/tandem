@@ -13,51 +13,98 @@ import { fileURLToPath } from 'node:url';
 import { Cdp } from '../src/cdp.js';
 import { startPractice } from '../src/practice.js';
 
-const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tandem-codex-'));
-const env = { HOME: home, CODEX_HOME: path.join(home, '.codex'), PATH: process.env.PATH };
-const options = { env, cwd: home };
-const install = fileURLToPath(new URL('../tools/connect-openai.mjs', import.meta.url));
-const config = path.join(env.CODEX_HOME, 'config.toml');
-process.env.HOME = home;
-process.env.TANDEM_HOME = path.join(home, '.tandem-openai');
-const { approveRoutine } = await import('../src/routines.js');
-const { rpcOnce, isRunning } = await import('../src/client.js');
+// Both tests run in fresh processes. Only import profile-dependent modules
+// after assigning a temporary home, including for the user's control socket.
+export async function withCodex(run) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tandem-codex-'));
+  const env = { HOME: home, CODEX_HOME: path.join(home, '.codex'), PATH: process.env.PATH };
+  const options = { env, cwd: home };
+  const install = fileURLToPath(new URL('../tools/connect-openai.mjs', import.meta.url));
+  const config = path.join(env.CODEX_HOME, 'config.toml');
+  process.env.HOME = home;
+  process.env.TANDEM_HOME = path.join(home, '.tandem-openai');
+  const { rpcOnce, isRunning } = await import('../src/client.js');
 
-// Small controls absent from the practice portal. No external sites or files.
-const controls = http.createServer((req, res) => {
-  res.setHeader('Content-Type', 'text/html');
-  res.end(`<!doctype html><title>Controls</title>
-    <button style="width:150px;height:56px" onmouseenter="msg.textContent='Hovered'" onclick="msg.textContent=confirm('Ready?')?'Yes':'Dismissed'">Action</button>
-    <input aria-label="Title"><select aria-label="Color" onchange="msg.textContent=this.value"><option>Red</option><option>Blue</option></select>
-    <input type="file" onchange="msg.textContent=this.files[0].name">
-    <div draggable="true" ondragstart="event.dataTransfer.setData('text/plain','Item')">Item</div>
-    <div draggable="true" ondragover="event.preventDefault()" ondrop="event.preventDefault();msg.textContent='Dropped'">Target</div>
-    <p id="msg"></p><a href="/file" download="controls.html">Example</a>
-    <div style="height:2400px"></div><button>Bottom</button>`);
-});
-let site, client;
-try {
-  fs.mkdirSync(env.CODEX_HOME);
-  execFileSync('codex', ['--version'], { ...options, timeout: 5000 });
-  // Keep credentials out of the OS keychain and direct any model preconnect to loopback.
-  fs.writeFileSync(config, `
-cli_auth_credentials_store = "file"
-model_provider = "offline"
-[model_providers.offline]
-name = "Local test"
-base_url = "http://127.0.0.1:1"
-wire_api = "responses"
-`);
-  execFileSync(process.execPath, [install], options);
-  const hints = { HOME: home, TANDEM_NO_NOTIFY: '1' };
-  if (process.env.TANDEM_CHROME) hints.TANDEM_CHROME = process.env.TANDEM_CHROME;
-  fs.appendFileSync(config, '\n[mcp_servers.tandem.env]\n' +
-    Object.entries(hints).map(([k, v]) => k + ' = ' + JSON.stringify(v)).join('\n') + '\n');
-  const configured = fs.readFileSync(config, 'utf8');
-  execFileSync(process.execPath, [install], options);
-  assert.equal(fs.readFileSync(config, 'utf8'), configured, 'Reinstall changed Codex settings');
-  site = await startPractice({ delay: 0.25 });
-  client = spawn('codex', ['app-server'], { ...options, stdio: ['pipe', 'pipe', 'inherit'] });
+  let site;
+  try {
+    fs.mkdirSync(env.CODEX_HOME);
+    execFileSync('codex', ['--version'], { ...options, timeout: 5000 });
+    // Keep credentials out of the OS keychain and direct any model preconnect to loopback.
+    fs.writeFileSync(config, `
+  cli_auth_credentials_store = "file"
+  model_provider = "offline"
+  [model_providers.offline]
+  name = "Local test"
+  base_url = "http://127.0.0.1:1"
+  wire_api = "responses"
+  `);
+    execFileSync(process.execPath, [install], options);
+    const hints = { HOME: home, TANDEM_NO_NOTIFY: '1' };
+    if (process.env.TANDEM_CHROME) hints.TANDEM_CHROME = process.env.TANDEM_CHROME;
+    fs.appendFileSync(config, '\n[mcp_servers.tandem.env]\n' +
+      Object.entries(hints).map(([k, v]) => k + ' = ' + JSON.stringify(v)).join('\n') + '\n');
+    const configured = fs.readFileSync(config, 'utf8');
+    execFileSync(process.execPath, [install], options);
+    assert.equal(fs.readFileSync(config, 'utf8'), configured, 'Reinstall changed Codex settings');
+    site = await startPractice({ delay: 0.25 });
+
+    async function signIn() {
+      // Simulate the user signing in to the fake portal during takeover.
+      const portFile = path.join(process.env.TANDEM_HOME, 'profile', 'DevToolsActivePort');
+      const [port, endpoint] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
+      const chrome = await Cdp.connect('ws://127.0.0.1:' + port + endpoint);
+      try {
+        await chrome.send('Storage.setCookies', { cookies: [
+          { name: 'sid', value: site.signIn(), domain: '127.0.0.1', path: '/', httpOnly: true },
+        ] });
+      } finally { chrome.close(); }
+    }
+    await run({ home, options, config, site, signIn, rpcOnce, isRunning });
+  } finally {
+    if (await isRunning()) {
+      await rpcOnce('stop');
+      for (let i = 0; i < 100 && await isRunning(); i++) await sleep(100);
+      assert(!await isRunning(), 'Tandem did not stop');
+    }
+    await site?.close();
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 4 });
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await withCodex(runTools);
+}
+
+async function runTools(context) {
+  // Small controls absent from the practice portal. No external sites or files.
+  const controls = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<!doctype html><title>Controls</title>
+      <button style="width:150px;height:56px" onmouseenter="msg.textContent='Hovered'" onclick="msg.textContent=confirm('Ready?')?'Yes':'Dismissed'">Action</button>
+      <input aria-label="Title"><select aria-label="Color" onchange="msg.textContent=this.value"><option>Red</option><option>Blue</option></select>
+      <input type="file" onchange="msg.textContent=this.files[0].name">
+      <div draggable="true" ondragstart="event.dataTransfer.setData('text/plain','Item')">Item</div>
+      <div draggable="true" ondragover="event.preventDefault()" ondrop="event.preventDefault();msg.textContent='Dropped'">Target</div>
+      <p id="msg"></p><a href="/file" download="controls.html">Example</a>
+      <div style="height:2400px"></div><button>Bottom</button>`);
+  });
+  const client = spawn('codex', ['app-server'], { ...context.options, stdio: ['pipe', 'pipe', 'inherit'] });
+  try {
+    await exerciseTools(client, controls, context);
+  } finally {
+    controls.close();
+    if (client?.exitCode === null && client.signalCode === null) {
+      const closed = once(client, 'close');
+      client.stdin.end();
+      const timer = setTimeout(() => client.kill(), 3000);
+      await closed;
+      clearTimeout(timer);
+    }
+  }
+}
+
+async function exerciseTools(client, controls, { home, config, site, signIn, rpcOnce, isRunning }) {
+  const { approveRoutine } = await import('../src/routines.js');
   const replies = readline.createInterface({ input: client.stdout })[Symbol.asyncIterator]();
   let seq = 0;
   async function request(method, params) {
@@ -119,15 +166,7 @@ wire_api = "responses"
   assert.match(await call('type', { ref: password[1], text: 'dummy' }, true), /never types/);
   await call('request_user_takeover', { reason: 'Sign in' });
   assert.match(await call('snapshot', {}, true), /taken control/);
-  // Simulate the user signing in to the fake portal during takeover.
-  const portFile = path.join(process.env.TANDEM_HOME, 'profile', 'DevToolsActivePort');
-  const [port, endpoint] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
-  const chrome = await Cdp.connect('ws://127.0.0.1:' + port + endpoint);
-  try {
-    await chrome.send('Storage.setCookies', { cookies: [
-      { name: 'sid', value: site.signIn(), domain: '127.0.0.1', path: '/', httpOnly: true },
-    ] });
-  } finally { chrome.close(); }
+  await signIn();
   await rpcOnce('resume', { note: 'Practice only' });
   assert.match(await call('wait_for_user'), /Practice only/);
   console.log('PASS  Password refusal, takeover and hand-back');
@@ -229,20 +268,4 @@ wire_api = "responses"
   assert(!fs.existsSync(path.join(home, '.tandem')), 'Codex touched the Claude profile');
   assert.deepEqual(exercised, new Set(Object.keys(tandem.tools)));
   console.log('PASS  Routine approval and change tracking. All 39 tools returned successful results through Codex');
-} finally {
-  controls.close();
-  if (client?.exitCode === null && client.signalCode === null) {
-    const closed = once(client, 'close');
-    client.stdin.end();
-    const timer = setTimeout(() => client.kill(), 3000);
-    await closed;
-    clearTimeout(timer);
-  }
-  if (await isRunning()) {
-    await rpcOnce('stop');
-    for (let i = 0; i < 100 && await isRunning(); i++) await sleep(100);
-    assert(!await isRunning(), 'Tandem did not stop');
-  }
-  await site?.close();
-  fs.rmSync(home, { recursive: true, force: true, maxRetries: 4 });
 }
