@@ -12,8 +12,8 @@ mkdir -p "$out"
 cd "$here"
 node tools/build-app.mjs >/dev/null
 mkdir -p "$out/tools"
-cp -R bin src extension recipes examples test docs package.json package-lock.json README.md MANUAL.md SETUP.md LICENSE install.sh "$out/"
-cp tools/postinstall.js tools/build-app.mjs tools/package.sh "$out/tools/"
+cp -R bin src extension recipes examples test docs package.json package-lock.json README.md OPENAI.md MANUAL.md SETUP.md LICENSE install.sh "$out/"
+cp tools/connect-openai.mjs tools/postinstall.js tools/build-app.mjs tools/package.sh "$out/tools/"
 cp "dist/Tandem-$version.mcpb" "$out/"
 find "$out" -name '.DS_Store' -delete
 (cd "$here/dist" && zip -qr "tandem-$version.zip" "tandem-$version")

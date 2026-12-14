@@ -1,5 +1,7 @@
 # Tandem: getting started
 
+For **ChatGPT desktop or Codex**, use the [OpenAI setup guide](OPENAI.md). The instructions below are for Claude.
+
 Tandem is a browser window that you share with Claude. You sign in to your sites in it
 once; Claude can then do jobs in those sites for you: go through a list of people or
 pages, save every document that is new, run a saved report and export it, and tell you

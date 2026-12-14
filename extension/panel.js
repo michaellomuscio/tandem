@@ -48,7 +48,7 @@ window.tandemPanel = {
     send({ type: 'hello' });
     for (const m of queue.splice(0)) send(m);
     here();
-    if (mode === 'term') startTerminal();
+    if (state && !state.openai && mode === 'term') startTerminal();
   },
   recv(msg) {
     lastSeen = Date.now();
@@ -68,7 +68,13 @@ setInterval(() => {
 
 function handle(msg) {
   switch (msg.type) {
-    case 'state': state = msg; render(); break;
+    case 'state': {
+      const first = !state;
+      state = msg;
+      if (first) initProfile();
+      render();
+      break;
+    }
     case 'term-replay': if (term) { term.reset(); term.write(msg.data || ''); } break;
     case 'term-out': if (term) term.write(msg.data); break;
     case 'term-exit': termStarted = false; if (term) term.write('\r\n\x1b[2m[The terminal session ended. Press Enter for a new one.]\x1b[0m\r\n'); break;
@@ -85,26 +91,39 @@ function handle(msg) {
   }
 }
 
+// Wait for the daemon to identify the profile before restoring a saved terminal.
+function initProfile() {
+  document.body.classList.remove('connecting');
+  if (!state.openai) return setMode(mode, false);
+  for (const n of document.querySelectorAll('.claude-only')) n.hidden = true;
+  for (const n of document.querySelectorAll('[data-openai-text]')) n.textContent = n.dataset.openaiText;
+  for (const n of document.querySelectorAll('[data-openai-title]')) n.title = n.dataset.openaiTitle;
+  $('hereMode').setAttribute('aria-label', 'What Tandem may do on this site');
+  for (const b of $('hereMode').children) b.title = b.title.replace('Claude', 'Tandem');
+  $('openaiView').hidden = false;
+}
+
 // ---------------------------------------------------------------- who has the wheel
 
 function render() {
   const s = state;
   if (!s) return;
+  const assistant = s.assistant || 'Claude';
   const c = $('control');
   const show = (id, on) => { $(id).hidden = !on; };
   let cls = 'claude';
   let text = '';
   if (s.approval) {
     cls = 'approval';
-    text = `Claude (${s.approval.who}) wants to ${s.approval.what} on ${s.approval.host}`;
+    text = `${assistant} (${s.approval.who}) wants to ${s.approval.what} on ${s.approval.host}`;
   } else if (s.mode === 'pausing') {
     cls = 'user';
     text = 'Finishing the step it was on… then you have control.';
   } else if (s.mode === 'user') {
     cls = s.reasons.length ? 'needs' : 'user';
-    text = s.reasons.length ? `Claude needs you: ${s.reasons[0].reason}${s.reasons.length > 1 ? ` (+${s.reasons.length - 1} more)` : ''}` : "You're in control. Claude is paused.";
+    text = s.reasons.length ? `${assistant} needs you: ${s.reasons[0].reason}${s.reasons.length > 1 ? ` (+${s.reasons.length - 1} more)` : ''}` : `You're in control. ${assistant} is paused.`;
   } else {
-    text = s.activity ? `Claude${s.activity.who ? ' · ' + s.activity.who : ''}: ${s.activity.text}` : 'Claude may use this browser.';
+    text = s.activity ? `${assistant}${s.activity.who ? ' · ' + s.activity.who : ''}: ${s.activity.text}` : `${assistant} may use this browser.`;
   }
   c.className = 'control ' + cls;
   $('controlText').textContent = text;
@@ -113,19 +132,21 @@ function render() {
   show('btnTake', !s.approval && s.mode === 'claude');
   show('btnGive', !s.approval && s.mode !== 'claude');
   show('note', !s.approval && s.mode === 'user');
-  $('btnGive').textContent = s.reasons.length ? 'Done, hand back' : 'Hand back to Claude';
+  $('note').placeholder = `Anything ${assistant} should know? (optional)`;
+  $('btnGive').textContent = s.reasons.length ? 'Done, hand back' : 'Hand back to ' + assistant;
 
+  if (!Array.isArray(s.results)) s.results = []; // an older Tandem, not yet reloaded
   renderRoutines();
   renderSites();
   renderActivity();
+  $('about').textContent = `Tandem ${s.version}. Alerts: ${[s.notify.mac && 'Mac banner', s.notify.telegram && 'Telegram'].filter(Boolean).join(' and ') || 'off'}.`;
+  if (s.openai) return;
   renderTermBar();
-  if (!Array.isArray(s.results)) s.results = []; // an older Tandem, not yet reloaded
   $('firstSteps').hidden = s.routines.length > 0 || s.results.length > 0;
   $('chatIntro').hidden = !$('firstSteps').hidden;
   renderTabChips();
   const list = $('chatList');
   chatItems.forEach((item, i) => { if (item.role === 'routine' && list.children[i]) list.replaceChild(chatNode(item), list.children[i]); });
-  $('about').textContent = `Tandem ${s.version}. Alerts: ${[s.notify.mac && 'Mac banner', s.notify.telegram && 'Telegram'].filter(Boolean).join(' and ') || 'off'}.`;
 }
 
 $('btnTake').addEventListener('click', () => send({ type: 'take' }));
@@ -151,6 +172,7 @@ const practice = (e) => { e.preventDefault(); send({ type: 'practice-open' }); g
 $('practiceOpen').addEventListener('click', practice);
 $('practiceOpen2').addEventListener('click', practice);
 $('practiceOpen3').addEventListener('click', practice);
+$('openaiPractice').addEventListener('click', practice);
 
 // ---------------------------------------------------------------- the terminal
 
@@ -249,6 +271,7 @@ function insertAsk(text) {
 // site is in that one").
 let openTabs = [];
 async function refreshTabs() {
+  if (state && state.openai) return;
   try {
     const tabs = await chrome.tabs.query({ currentWindow: true });
     openTabs = tabs.filter((t) => /^https?:/.test(t.url || '')).map((t) => ({ title: String(t.title || hostOf(t.url)).replace(/\s+/g, ' ').trim(), host: hostOf(t.url), url: t.url, active: !!t.active }));
@@ -271,7 +294,8 @@ function renderTabChips() {
   }
 }
 async function copyAsk(text) {
-  const full = `In the Tandem browser: ${text}`;
+  const openai = state && state.openai;
+  const full = openai ? `Use Tandem on my Mac. ${text}` : `In the Tandem browser: ${text}`;
   let ok = false;
   try { await navigator.clipboard.writeText(full); ok = true; } catch {
     // The older way, for when the panel does not have the keyboard's attention.
@@ -282,7 +306,16 @@ async function copyAsk(text) {
     try { ok = document.execCommand('copy'); } catch {}
     box.remove();
   }
-  toast(ok ? 'Copied. Paste it into the Claude app and fill in the parts in [brackets].' : 'Could not copy it. It reads: ' + full, ok ? '' : 'bad');
+  const copied = openai ? 'Copied. Paste it into ChatGPT or Codex.' : 'Copied. Paste it into the Claude app and fill in the parts in [brackets].';
+  toast(ok ? copied : 'Could not copy it. It reads: ' + full, ok ? '' : 'bad');
+}
+for (const [label, text] of [
+  ['Summarize this page', 'Summarize the page I have open. Change nothing.'],
+  ['Export practice report', 'In the practice portal, open Reports, run “Applicants pending review” and save it as a CSV.'],
+  ['Collect a table', 'Collect the table on the current page into a spreadsheet.'],
+  ['Save as a routine', 'Save the job you just completed as a routine for me to review.'],
+]) {
+  $('openaiIdeas').append(el('button', { text: label, title: text, on: { click: () => copyAsk(text) } }));
 }
 for (const [label, text] of IDEAS) {
   $('ideas').append(el('button', { text: label, title: text, on: { click: () => fillAsk(text) } }));
@@ -303,7 +336,6 @@ function setMode(m, remember) {
 }
 $('modeChat').addEventListener('click', () => setMode('chat', true));
 $('modeTerm').addEventListener('click', () => setMode('term', true));
-setMode(mode, false);
 
 // ---------------------------------------------------------------- the chat
 
@@ -462,7 +494,7 @@ function renderRoutines() {
   if (!rs.length) {
     list.append(el('div', { class: 'empty' }, [
       el('p', { text: 'No routines yet.' }),
-      el('p', { text: 'The easy way: do a job once with Claude in the chat, then say "save this as a routine". It appears here for you to read and approve.' }),
+      el('p', { text: state.openai ? 'After a job, ask ChatGPT or Codex to save it as a Tandem routine. It appears here for review.' : 'The easy way: do a job once with Claude in the chat, then say "save this as a routine". It appears here for you to read and approve.' }),
     ]));
     return;
   }
@@ -471,7 +503,7 @@ function renderRoutines() {
     const meta = [r.sites.length ? `Uses ${r.sites.join(', ')}` : 'May use any site', r.mode === 'read' ? 'only looks and downloads' : 'may fill in forms', r.saveTo ? `saves to "${baseName(r.saveTo)}"` : ''].filter(Boolean).join(' · ');
     const need = state.reasons.find((x) => x.who === r.name);
     const lines = [el('div', { class: 'meta', text: meta })];
-    if (r.state === 'approved') lines.push(el('div', { class: 'fact', text: r.schedule ? `Runs by itself ${r.schedule}.` : 'Runs when you press Run now.' }));
+    if (!state.openai && r.state === 'approved') lines.push(el('div', { class: 'fact', text: r.schedule ? `Runs by itself ${r.schedule}.` : 'Runs when you press Run now.' }));
     if (r.running) {
       lines.push(el('div', { class: 'fact live' }, [el('span', { class: 'spin' }), need ? `Waiting for you: ${need.reason}` : lastStep(r.name) || 'Starting…']));
     } else if (r.last) {
@@ -485,15 +517,17 @@ function renderRoutines() {
     } else if (r.state === 'approved') lines.push(el('div', { class: 'fact muted', text: 'Has not run yet.' }));
     const buttons = [];
     if (r.state !== 'approved') buttons.push(el('button', { class: 'primary', text: 'Review and approve', on: { click: () => send({ type: 'routine-describe', name: r.name }) } }));
-    else {
+    else if (state.openai) {
+      buttons.push(el('button', { class: 'primary', text: 'Copy request', on: { click: () => copyAsk(`Run my Tandem routine "${r.name}".`) } }));
+    } else {
       buttons.push(r.running
         ? el('button', { text: 'Stop', class: 'danger', on: { click: () => send({ type: 'routine-stop', name: r.name }) } })
         : el('button', { class: 'primary', text: 'Run now', on: { click: () => { if (!state.claude.found) return needsClaude(r.name); openJob = r.name; jobText[r.name] = ''; send({ type: 'routine-run', name: r.name }); showJob(r.name, ''); } } }));
       buttons.push(r.schedule
         ? el('button', { text: 'Stop schedule', on: { click: () => send({ type: 'routine-unschedule', name: r.name }) } })
         : el('button', { text: 'Schedule…', on: { click: () => (state.claude.found ? scheduleSheet(r) : needsClaude(r.name)) } }));
-      buttons.push(el('button', { class: 'quiet', text: 'Details', on: { click: () => send({ type: 'routine-describe', name: r.name }) } }));
     }
+    if (r.state === 'approved') buttons.push(el('button', { class: 'quiet', text: 'Details', on: { click: () => send({ type: 'routine-describe', name: r.name }) } }));
     if (r.hasLog || r.running) buttons.push(el('button', { class: 'quiet', text: 'Progress', title: 'What the last run did, step by step', on: { click: () => { openJob = r.name; send({ type: 'routine-log', name: r.name }); } } }));
     buttons.push(el('button', { class: 'quiet', text: 'Change', title: 'Change what it does, its sites or its folder. A changed routine has to be approved again.', on: { click: () => send({ type: 'routine-fields', name: r.name }) } }));
     list.append(el('div', { class: 'card', 'data-routine': r.name }, [
@@ -502,7 +536,7 @@ function renderRoutines() {
       el('div', { class: 'row' }, buttons),
     ]));
   }
-  if (!state.claude.found) list.append(el('p', { class: 'muted', text: 'Claude Code was not found on this Mac, so routines run from the Claude app: say Run my Tandem routine "name".' }));
+  if (!state.openai && !state.claude.found) list.append(el('p', { class: 'muted', text: 'Claude Code was not found on this Mac, so routines run from the Claude app: say Run my Tandem routine "name".' }));
 }
 
 function showRoutine(info) {
@@ -514,7 +548,10 @@ function showRoutine(info) {
   if (info.approved) {
     buttons.unshift(el('button', { class: 'danger', text: 'Take approval back', on: { click: () => { send({ type: 'routine-revoke', name: info.name }); closeSheet(); } } }));
   } else if (info.usable) {
-    body.prepend(el('p', { text: info.changed ? 'This routine has changed since you approved it. Read it again:' : 'Read what this routine will do. If you approve, it runs on its own from now on, without asking each time. If its text is ever changed, by anyone, it stops and asks you again.' }));
+    const review = state.openai
+      ? 'Approval lets ChatGPT or Codex use these permissions each time you ask for this routine. Any edits require a new approval.'
+      : 'Read what this routine will do. If you approve, it runs on its own from now on, without asking each time. If its text is ever changed, by anyone, it stops and asks you again.';
+    body.prepend(el('p', { text: info.changed ? 'This routine has changed since you approved it. Read it again:' : review }));
     buttons.push(el('button', { class: 'primary', text: 'Approve this routine', on: { click: () => { send({ type: 'routine-approve', name: info.name, hash: info.hash }); closeSheet(); } } }));
   } else {
     body.prepend(el('p', { text: info.problem }));
@@ -561,7 +598,7 @@ function routineForm(f) {
   sheet(f.edit ? `Change "${f.name}"` : 'Write a routine', el('div', { class: 'form' }, [
     el('p', { text: f.edit ? 'Change what you need. Because a routine runs without asking, a changed one has to be read and approved again.' : 'Describe the job in plain words. Next you will see exactly what the routine may do, and approve it.' }),
     el('label', { for: 'rfName', text: 'Name' }), name,
-    el('label', { for: 'rfWhat', text: 'What should Claude do?' }), what,
+    el('label', { for: 'rfWhat', text: state.openai ? 'What should the routine do?' : 'What should Claude do?' }), what,
     el('label', { for: 'rfSites', text: 'Which sites may it open? (leave empty for any)' }), sites,
     el('label', { class: 'check' }, [look, ' Only look and download: never fill in a form, or press Send, Save or Delete']),
     el('label', { for: 'rfAllow', text: 'Buttons it may press without asking (optional)' }), allow,
@@ -680,7 +717,7 @@ function renderActivity() {
       el('div', { class: 'row' }, [
         r.folder ? el('button', { class: 'primary', text: 'Open folder', title: r.folder, on: { click: () => send({ type: 'reveal', path: r.folder }) } }) : null,
         r.summary ? el('button', { text: 'Read summary', on: { click: () => send({ type: 'reveal', path: r.summary }) } }) : r.report ? el('button', { text: 'Read report', on: { click: () => reportSheet(r) } }) : null,
-        el('button', { class: 'quiet', text: 'Step by step', title: 'Everything Claude did in this job, with pictures', on: { click: () => send({ type: 'run-open', id: r.id }) } }),
+        el('button', { class: 'quiet', text: 'Step by step', title: state.openai ? 'Open this job’s record' : 'Everything Claude did in this job, with pictures', on: { click: () => send({ type: 'run-open', id: r.id }) } }),
       ]),
     ]));
   }
@@ -691,7 +728,7 @@ function renderActivity() {
   for (const t of items) rec.append(el('li', { text: t }));
   const runs = $('runList');
   runs.replaceChildren();
-  if (!state.runs.length) runs.append(el('div', { class: 'empty', text: 'Each time Claude uses this browser, a record of what it did appears here.' }));
+  if (!state.runs.length) runs.append(el('div', { class: 'empty', text: state.openai ? 'A record appears here after each job.' : 'Each time Claude uses this browser, a record of what it did appears here.' }));
   for (const r of state.runs) {
     runs.append(el('div', { class: 'card' }, [
       el('div', { class: 'top' }, [el('span', { class: 'name', text: r.label === 'panel chat' ? 'Chat' : r.label }), el('span', { class: 'grow' }), el('span', { class: 'muted', text: r.when })]),

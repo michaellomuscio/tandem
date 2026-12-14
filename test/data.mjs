@@ -9,6 +9,9 @@ import { spawn, fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// The test output folder is inside the checkout even on a build machine.
+process.env.TANDEM_USER_HOME = root;
+delete process.env.TANDEM_OPENAI;
 const home = path.join(root, '.test-home-data');
 fs.rmSync(home, { recursive: true, force: true });
 fs.mkdirSync(home, { recursive: true });

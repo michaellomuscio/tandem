@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import { spawn, execFile } from 'node:child_process';
 import { loadConfig } from './config.js';
-import { expand } from './paths.js';
+import { expand, CLI } from './paths.js';
 
 const quiet = () => !!process.env.TANDEM_NO_NOTIFY;
 
@@ -49,7 +49,7 @@ function postJson(url, body, viaIp) {
 async function tg(method, body) {
   const cfg = loadConfig().notify.telegram;
   const tok = token(cfg);
-  if (!tok) throw new Error('no Telegram token (run `tandem notify setup`)');
+  if (!tok) throw new Error('no Telegram token (run `' + CLI + ' notify setup`)');
   const base = String(cfg.apiBase || 'https://api.telegram.org').replace(/\/$/, '');
   if (!base.startsWith('https:')) {
     // A local stand-in, used by the test suite.

@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// The test output folder is inside the checkout even on a build machine.
+process.env.TANDEM_USER_HOME = root;
+delete process.env.TANDEM_OPENAI;
 const home = process.env.TANDEM_TEST_HOME || path.join(root, '.test-home');
 fs.rmSync(home, { recursive: true, force: true });
 fs.mkdirSync(path.join(home, 'outbox'), { recursive: true });

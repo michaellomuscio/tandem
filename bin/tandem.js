@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // The `tandem` command: your side of the Tandem browser.
+import { args } from './profile.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { rpc, rpcOnce, isRunning, ensureDaemon } from '../src/client.js';
-import { HOME, PROFILE, ACTIVITY_LOG, ROUTINES, CONFIG, POLICY, TELEGRAM_ENV, expand } from '../src/paths.js';
+import { OPENAI, ASSISTANT, CLI, HOME, PROFILE, ACTIVITY_LOG, ROUTINES, CONFIG, POLICY, TELEGRAM_ENV, expand } from '../src/paths.js';
 import { ensureFiles, loadConfig, saveConfig, loadPolicy, savePolicy, loadSites, saveSites, downloadDir } from '../src/config.js';
 import { listRuns, findRun, recap, buildHtml, filesOf, folderOf } from '../src/record.js';
 import { readRoutine as loadRoutine, listRoutines, approveRoutine, revokeRoutine, describe, cleanName, forgetSeen, newRoutine, rulesFor } from '../src/routines.js';
@@ -18,65 +19,67 @@ import { findClaude, findNode } from '../src/where.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
 
-const HELP = `tandem: a browser you share with Claude
+const HELP = `${CLI}: a browser you share with ${ASSISTANT}
+${OPENAI ? 'Use the --openai flag for this separate profile. Ask for jobs in ChatGPT desktop or Codex.' : 'For ChatGPT desktop and Codex, see tandem --openai help.'}
 
 Seeing and steering
-  tandem show                  Open the browser window and bring it to the front
-  tandem open <url>            Open a page yourself (to sign in to a site once)
-  tandem take                  Take control: Claude is paused until you hand back
-  tandem give ["note"]         Hand control back, with an optional note for Claude
-  tandem approve | deny        Answer what Claude is asking permission for
-  tandem status                Who has control, what is waiting on you, which tabs are open
+  ${CLI} show                  Open the browser window and bring it to the front
+  ${CLI} open <url>            Open a page yourself (to sign in to a site once)
+  ${CLI} take                  Take control: ${ASSISTANT} is paused until you hand back
+  ${CLI} give ["note"]         Hand control back, with an optional note for ${ASSISTANT}
+  ${CLI} approve | deny        Answer what ${ASSISTANT} is asking permission for
+  ${CLI} status                Who has control, what is waiting on you, which tabs are open
 
-What Claude did
-  tandem log [-f]              The action log (-f to follow)
-  tandem log --recap           The last day in plain sentences
-  tandem runs                  Recent sessions, with the files each one saved
-  tandem runs open [n]         Open a session's step-by-step record with pictures (1 = latest)
-  tandem downloads             Open the folder where downloads and exports are saved
+What ${ASSISTANT} did
+  ${CLI} log [-f]              The action log (-f to follow)
+  ${CLI} log --recap           The last day in plain sentences
+  ${CLI} runs                  Recent sessions, with the files each one saved
+  ${CLI} runs open [n]         Open a session's step-by-step record with pictures (1 = latest)
+  ${CLI} downloads             Open the folder where downloads and exports are saved
 
 Trying it out
-  tandem practice              Open the practice site: a stand-in school portal with made-up
+  ${CLI} practice              Open the practice site: a stand-in school portal with made-up
                                applicants, files and reports, to try a job on before a real one
 
 Sites and sign-ins
-  tandem sites                 The sites you have saved, and whether they are signed in
-  tandem sites add <name> <url> ["text that only shows when signed in"]
-  tandem sites remove <name>
-  tandem check [name]          Check the sign-ins now
+  ${CLI} sites                 The sites you have saved, and whether they are signed in
+  ${CLI} sites add <name> <url> ["text that only shows when signed in"]
+  ${CLI} sites remove <name>
+  ${CLI} check [name]          Check the sign-ins now
 
 Rules
-  tandem policy                Show what Claude may do where
-  tandem policy <site> <ask|read|blocked|default>
-  tandem policy unlisted <ask|read|blocked>     For sites you have not listed
-  tandem allow-upload <folder> Let Claude upload files from this folder, or read a list from a spreadsheet in it
+  ${CLI} policy                Show what ${ASSISTANT} may do where
+  ${CLI} policy <site> <ask|read|blocked|default>
+  ${CLI} policy unlisted <ask|read|blocked>     For sites you have not listed
+  ${CLI} allow-upload <folder> Let ${ASSISTANT} upload files from this folder, or read a list from a spreadsheet in it
 
 Notifications
-  tandem notify                Show how you are notified
-  tandem notify setup          Set up Telegram (you paste the bot token; it is not shown)
-  tandem notify test           Send a test notification
+  ${CLI} notify                Show how you are notified
+  ${CLI} notify setup          Set up Telegram (you paste the bot token; it is not shown)
+  ${CLI} notify test           Send a test notification
 
-The side panel (a chat with Claude, your routines, what came back, and the controls, inside the browser)
-  tandem panel                 Open or close it (also: the Tandem button in the browser's toolbar)
+The side panel (your routines, saved files and browser controls)
+  ${CLI} panel                 Open or close it (also: the Tandem button in the browser's toolbar)
 
-Routines (jobs you teach once, then they run without asking)
-  tandem routines              List them, and whether each is approved and scheduled
-  tandem routines new <name>   Start one from a template (or ask Claude to "save this as a routine")
-  tandem routines show <name>  What it does and what it may do
-  tandem routines approve <name>   Let it run on its own from now on (asked once; again if it changes)
-  tandem routines revoke <name>    Take that back
-  tandem routines forget <name>    Clear its memory of what it has already fetched
-  tandem run <name>            Run one now
-  tandem schedule <name> --hour 7 [--minute 0] [--weekdays | --weekday 1 | --day 1] [--dry-run]
-  tandem unschedule <name>
+Routines (jobs you review and approve before use)
+  ${CLI} routines              List them, and whether each is approved and scheduled
+  ${CLI} routines new <name>   Start one from a template (or ask ${ASSISTANT} to "save this as a routine")
+  ${CLI} routines show <name>  What it does and what it may do
+  ${CLI} routines approve <name>   Allow the reviewed steps until the routine changes
+  ${CLI} routines revoke <name>    Take that back
+  ${CLI} routines forget <name>    Clear its memory of what it has already fetched
+${OPENAI ? '  Ask in a conversation to run an approved routine by name.' :
+`  ${CLI} run <name>            Run one now
+  ${CLI} schedule <name> --hour 7 [--minute 0] [--weekdays | --weekday 1 | --day 1] [--dry-run]
+  ${CLI} unschedule <name>`}
 
 Housekeeping
-  tandem restart               Reload Tandem's background process (the window stays open)
-  tandem stop                  Close the browser and the background process
-  tandem where                 Where everything is kept
+  ${CLI} restart               Reload Tandem's background process (the window stays open)
+  ${CLI} stop                  Close the browser and the background process
+  ${CLI} where                 Where everything is kept
 `;
 
-const [cmd, ...rest] = process.argv.slice(2);
+const [cmd, ...rest] = args;
 const textOf = (result) => (result.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
 const die = (m) => { console.error(m); process.exit(1); };
 
@@ -119,7 +122,7 @@ function ask(question, { hidden = false } = {}) {
 
 function need(name) {
   const r = loadRoutine(name);
-  if (!r) die(`There is no routine "${name}". Routines are files in ${ROUTINES} (see \`tandem routines\`).`);
+  if (!r) die(`There is no routine "${name}". Routines are files in ${ROUTINES} (see \`${CLI} routines\`).`);
   return r;
 }
 
@@ -245,6 +248,9 @@ function flags(args) {
 }
 
 async function main() {
+  if (OPENAI && ['run', 'schedule', 'unschedule'].includes(cmd)) {
+    die('Automatic runs use Claude Code. Ask ChatGPT or Codex to run an approved routine in your conversation.');
+  }
   ensureFiles();
   switch (cmd) {
     case 'show':
@@ -252,23 +258,23 @@ async function main() {
       console.log('The Tandem browser is open.');
       break;
     case 'open': {
-      if (!rest[0]) die('Usage: tandem open <url>');
+      if (!rest[0]) die(`Usage: ${CLI} open <url>`);
       const r = await rpc('open', { url: rest[0] });
       if (r.error) die(r.error);
       console.log(r.text);
-      console.log('\nYou have control. Run `tandem give` (or click "Hand back to Claude" in the window) when you are done.');
+      console.log(`\nYou have control. Run \`${CLI} give\` (or click "Hand back to ${ASSISTANT}" in the window) when you are done.`);
       break;
     }
     case 'take': {
       if (!(await isRunning())) { console.log('Tandem is not running, so there is nothing to take over.'); break; }
       const r = await rpcOnce('pause');
-      console.log(r.mode === 'pausing' ? 'Claude is finishing the step it was on; then you have control.' : 'You have control. Claude is paused until you run `tandem give`.');
+      console.log(r.mode === 'pausing' ? `${ASSISTANT} is finishing the step it was on; then you have control.` : `You have control. ${ASSISTANT} is paused until you run \`${CLI} give\`.`);
       break;
     }
     case 'give':
       if (!(await isRunning())) { console.log('Tandem is not running.'); break; }
       await rpcOnce('resume', { note: rest.join(' ') });
-      console.log('Claude may use the browser again.');
+      console.log(`${ASSISTANT} may use the browser again.`);
       break;
     case 'approve':
     case 'deny': {
@@ -277,13 +283,13 @@ async function main() {
       break;
     }
     case 'status': {
-      if (!(await isRunning())) { console.log('Tandem is not running. It starts when Claude first uses it, or with `tandem show`.'); break; }
+      if (!(await isRunning())) { console.log(`Tandem is not running. It starts when ${ASSISTANT} first uses it, or with \`${CLI} show\`.`); break; }
       const st = await rpcOnce('state');
-      console.log(`Control: ${st.mode === 'claude' ? 'Claude' : st.mode === 'pausing' ? 'you (Claude is finishing a step)' : 'you'}`);
-      for (const r of st.reasons) console.log(`Claude (${r.who}) needs you: ${r.reason}`);
-      for (const a of st.approvals) console.log(`Waiting for your approval: Claude (${a.who}) wants to ${a.what} on ${a.host}.  ->  tandem approve | tandem deny`);
+      console.log(`Control: ${st.mode === 'claude' ? ASSISTANT : st.mode === 'pausing' ? `you (${ASSISTANT} is finishing a step)` : 'you'}`);
+      for (const r of st.reasons) console.log(`${ASSISTANT} (${r.who}) needs you: ${r.reason}`);
+      for (const a of st.approvals) console.log(`Waiting for your approval: ${ASSISTANT} (${a.who}) wants to ${a.what} on ${a.host}.  ->  ${CLI} approve | ${CLI} deny`);
       if (!st.browser) { console.log('The browser window is closed. It reopens on next use.'); break; }
-      if (st.panel) console.log(`Panel: ${st.panel.status === 'ready' ? (st.panel.open ? 'open' : 'closed (tandem panel opens it)') : st.panel.status === 'restart' ? 'needs the browser reopened once (tandem stop, then tandem show)' : `off${st.panel.reason ? ` (${st.panel.reason})` : ''}`}`);
+      if (st.panel) console.log(`Panel: ${st.panel.status === 'ready' ? (st.panel.open ? 'open' : `closed (${CLI} panel opens it)`) : st.panel.status === 'restart' ? `needs the browser reopened once (${CLI} stop, then ${CLI} show)` : `off${st.panel.reason ? ` (${st.panel.reason})` : ''}`}`);
       console.log(textOf(await rpcOnce('call', { tool: 'status', args: {}, session: { id: 'you', label: 'you' } })).split('\n').slice(1).join('\n'));
       break;
     }
@@ -291,7 +297,7 @@ async function main() {
       if (rest.includes('--recap')) {
         const since = Date.now() - 86400000;
         const runs = listRuns().filter((r) => r.events.length && new Date(r.events[r.events.length - 1].t).getTime() > since);
-        console.log(runs.length ? runs.map(recap).join('\n') : 'Claude has not used the browser in the last day.');
+        console.log(runs.length ? runs.map(recap).join('\n') : `${ASSISTANT} has not used the browser in the last day.`);
         break;
       }
       if (!fs.existsSync(ACTIVITY_LOG)) { console.log('Nothing has been logged yet.'); break; }
@@ -301,7 +307,7 @@ async function main() {
     case 'runs': {
       if (rest[0] === 'open') {
         const run = findRun(rest[1]);
-        if (!run) die('No such run. See `tandem runs`.');
+        if (!run) die(`No such run. See \`${CLI} runs\`.`);
         const file = buildHtml(run);
         console.log(file);
         if (!process.env.TANDEM_NO_NOTIFY) spawn('open', [file], { stdio: 'ignore', detached: true }).unref();
@@ -315,25 +321,25 @@ async function main() {
         if (files.length) console.log(`      ${files.length} file${files.length === 1 ? '' : 's'} saved in ${folderOf(files)}`);
         if (r.outcome && r.outcome.summary) console.log(`      Summary: ${r.outcome.summary}`);
       });
-      console.log('\nOpen one with: tandem runs open <number>');
+      console.log(`\nOpen one with: ${CLI} runs open <number>`);
       break;
     }
     case 'practice': {
       const r = await rpc('practice');
-      console.log(`The practice site is open in the Tandem browser: ${r.base}/\nSign in with any email and the password: practice\nIt has made-up applicants, files and reports. It is served only to this Mac and closes when Tandem stops.\n\nThings to ask Claude there:\n  Save every document for the first six applicants, in a folder per applicant.\n  Run the report "Applicants pending review" and export it.`);
+      console.log(`The practice site is open in the Tandem browser: ${r.base}/\nSign in with any email and the password: practice\nIt has made-up applicants, files and reports. It is served only to this Mac and closes when Tandem stops.\n\nThings to ask ${ASSISTANT} there:\n  Save every document for the first six applicants, in a folder per applicant.\n  Run the report "Applicants pending review" and export it.`);
       break;
     }
     case 'sites': {
       const sites = loadSites();
       if (rest[0] === 'add') {
         const [, name, url, ...marker] = rest;
-        if (!name || !url) die('Usage: tandem sites add <name> <url> ["text that only shows when signed in"]');
+        if (!name || !url) die(`Usage: ${CLI} sites add <name> <url> ["text that only shows when signed in"]`);
         let u;
         try { u = new URL(/^[a-z]+:/i.test(url) ? url : 'https://' + url); } catch { die(`"${url}" is not a valid address.`); }
         sites[name] = { url: u.href, marker: marker.join(' ') || '', status: '', checked: '' };
         saveSites(sites);
         if (await isRunning()) await rpcOnce('startPage');
-        console.log(`Saved "${name}". Use a page that only works when signed in (an account or billing page) so the check means something.\nCheck it now with: tandem check ${name}`);
+        console.log(`Saved "${name}". Use a page that only works when signed in (an account or billing page) so the check means something.\nCheck it now with: ${CLI} check ${name}`);
         break;
       }
       if (rest[0] === 'remove') {
@@ -345,7 +351,7 @@ async function main() {
         break;
       }
       const names = Object.keys(sites);
-      if (!names.length) { console.log('No sites saved yet. After signing in to one in the Tandem window:\n  tandem sites add <name> <url of a page that needs the sign-in>'); break; }
+      if (!names.length) { console.log(`No sites saved yet. After signing in to one in the Tandem window:\n  ${CLI} sites add <name> <url of a page that needs the sign-in>`); break; }
       for (const n of names) console.log(`${n.padEnd(18)} ${(sites[n].status || 'not checked').padEnd(14)} ${sites[n].checked ? 'checked ' + sites[n].checked.slice(0, 16).replace('T', ' ') : ''}  ${sites[n].url}`);
       break;
     }
@@ -353,7 +359,7 @@ async function main() {
       const r = await rpc('check', { name: rest[0] || '' });
       if (r.error) die(r.error);
       for (const x of r.results) console.log(`${x.name.padEnd(18)} ${x.verdict}${x.detail ? `  (${x.detail})` : ''}`);
-      if (r.results.some((x) => x.verdict === 'needs sign-in' || x.verdict === 'needs you')) console.log('\nSign in again with: tandem open <url>');
+      if (r.results.some((x) => x.verdict === 'needs sign-in' || x.verdict === 'needs you')) console.log(`\nSign in again with: ${CLI} open <url>`);
       break;
     }
     case 'policy': {
@@ -377,14 +383,14 @@ async function main() {
       break;
     }
     case 'allow-upload': {
-      if (!rest[0]) die('Usage: tandem allow-upload <folder>');
+      if (!rest[0]) die(`Usage: ${CLI} allow-upload <folder>`);
       const dir = path.resolve(expand(rest[0]));
       if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) die(`${dir} is not a folder.`);
       const c = loadConfig();
       const short = dir.startsWith(os.homedir() + path.sep) ? '~' + dir.slice(os.homedir().length) : dir;
       if (!c.uploadRoots.includes(short)) c.uploadRoots.push(short);
       saveConfig(c);
-      console.log(`Claude may now upload files from:\n  ${c.uploadRoots.join('\n  ')}`);
+      console.log(`${ASSISTANT} may now upload files from:\n  ${c.uploadRoots.join('\n  ')}`);
       break;
     }
     case 'notify': {
@@ -398,20 +404,20 @@ async function main() {
         fs.writeFileSync(TELEGRAM_ENV, `TELEGRAM_BOT_TOKEN=${tok}\n`, { mode: 0o600 });
         fs.chmodSync(TELEGRAM_ENV, 0o600);
         const buttons = /^y/i.test(await ask('Add Approve / Deny buttons to the messages? Only say yes if nothing else reads this bot\'s messages. [y/N]: '));
-        c.notify.telegram = { ...c.notify.telegram, enabled: true, chatId: String(chat), tokenFile: '~/.tandem/telegram.env', buttons };
+        c.notify.telegram = { ...c.notify.telegram, enabled: true, chatId: String(chat), tokenFile: OPENAI ? TELEGRAM_ENV : '~/.tandem/telegram.env', buttons };
         saveConfig(c);
-        console.log('Saved. Send a test with: tandem notify test');
+        console.log(`Saved. Send a test with: ${CLI} notify test`);
         break;
       }
       if (rest[0] === 'test') {
-        const r = await rpc('notify', { kind: 'test', text: 'Tandem test: this is how I will reach you when Claude needs you.' });
-        console.log(r.sent && r.sent.length ? `Sent by: ${r.sent.join(', ')}.` : 'Nothing was sent. Check `tandem notify`.');
+        const r = await rpc('notify', { kind: 'test', text: `Tandem test: this is how I will reach you when ${ASSISTANT} needs you.` });
+        console.log(r.sent && r.sent.length ? `Sent by: ${r.sent.join(', ')}.` : `Nothing was sent. Check \`${CLI} notify\`.`);
         if (c.notify.telegram.enabled && !(r.sent || []).includes('telegram')) console.log(`Telegram did not go through. See ${path.join(HOME, 'daemon.log')}.`);
         break;
       }
       const t = c.notify.telegram;
       console.log(`Mac banner:  ${c.notify.mac ? 'on' : 'off'}`);
-      console.log(`Telegram:    ${t.enabled ? `on (chat ${t.chatId}${t.buttons ? ', with Approve / Deny buttons' : ''})${fs.existsSync(expand(t.tokenFile)) ? '' : '  but the token file is missing'}` : 'off  (set up with: tandem notify setup)'}`);
+      console.log(`Telegram:    ${t.enabled ? `on (chat ${t.chatId}${t.buttons ? ', with Approve / Deny buttons' : ''})${fs.existsSync(expand(t.tokenFile)) ? '' : '  but the token file is missing'}` : `off  (set up with: ${CLI} notify setup)`}`);
       console.log(`Your command: ${c.notify.command || '(none)'}`);
       console.log(`Reminders:   after ${c.notify.remindMinutes.join(' and ')} minutes`);
       console.log(`\nSettings file: ${CONFIG}`);
@@ -434,29 +440,31 @@ async function main() {
         // Only a person at a keyboard can give standing permission; Claude cannot do it for you.
         if (!process.stdin.isTTY) die('Approving a routine has to be done by you, typing in Terminal.');
         const ok = await confirmRoutine(r, { interactive: true });
+        if (ok && OPENAI) { console.log(`Approved. Ask ChatGPT or Codex to run "${r.name}".`); break; }
         console.log(ok ? `Approved. "${r.name}" will now run without asking, until its text changes.\nTry it:        tandem run ${r.name}\nRun it daily:  tandem schedule ${r.name} --hour 7 --weekdays` : 'Not approved. Nothing changed.');
         break;
       }
       if (sub === 'revoke') { console.log(revokeRoutine(rest[1]) ? `"${cleanName(rest[1])}" will ask again before it next runs.` : 'That routine was not approved.'); break; }
       if (sub === 'forget') { console.log(forgetSeen(rest[1]) ? `Cleared what "${cleanName(rest[1])}" had seen. Its next run treats everything as new.` : 'Nothing was recorded for that routine.'); break; }
       if (sub === 'new') {
-        if (!cleanName(rest[1])) die('Usage: tandem routines new <name>');
+        if (!cleanName(rest[1])) die(`Usage: ${CLI} routines new <name>`);
         let made;
         try { made = newRoutine(rest[1]); } catch (e) { die(e.message); }
         const { name, file } = made;
-        console.log(`Wrote a starting point to:\n  ${file}\nEdit it (open -t "${file}"), then: tandem routines approve ${name}`);
+        console.log(`Wrote a starting point to:\n  ${file}\nEdit it (open -t "${file}"), then: ${CLI} routines approve ${name}`);
         break;
       }
       const all = listRoutines();
       if (!all.length) {
-        console.log(`No routines yet. Two ways to make one:\n  - Ask Claude: do the job once with it in the Tandem browser, then say "save this as a routine".\n  - Or write it yourself: tandem routines new <name>\nExamples to copy: ${path.join(root, 'examples', 'routines')}`);
+        console.log(`No routines yet. Two ways to make one:\n  - Ask ${ASSISTANT}: do the job once with it in the Tandem browser, then say "save this as a routine".\n  - Or write it yourself: ${CLI} routines new <name>\nExamples to copy: ${path.join(root, 'examples', 'routines')}`);
         break;
       }
       for (const r of all) {
         const state = r.approved ? 'approved' : r.changed ? 'changed: approve again' : 'needs your approval';
         console.log(`${r.name.padEnd(24)} ${state.padEnd(24)} ${(scheduled(r.name) || 'not scheduled').padEnd(22)}   sites: ${r.sites.join(', ') || '(any)'}${r.mode ? '   look-and-download only' : ''}`);
       }
-      console.log('\ntandem routines show <name>      what it does and may do\ntandem routines approve <name>   let it run without asking\ntandem run <name>                run it now');
+      console.log(`\n${CLI} routines show <name>      what it does and may do\n${CLI} routines approve <name>   let it run without asking`);
+      if (!OPENAI) console.log('tandem run <name>                run it now');
       break;
     }
     case 'run':
@@ -472,7 +480,7 @@ async function main() {
         if (o['dry-run']) { console.log(plistFor(name, o)); break; }
         const when = schedule(name, o);
         console.log(`Scheduled "${name}": ${when}. It runs while this Mac is awake and you are logged in. Undo with: tandem unschedule ${name}`);
-      } catch (e) { die(/Approve the routine first/.test(e.message) ? `Approve the routine first, so it can run without asking:  tandem routines approve ${name}` : e.message); }
+      } catch (e) { die(/Approve the routine first/.test(e.message) ? `Approve the routine first, so it can run without asking:  ${CLI} routines approve ${name}` : e.message); }
       break;
     }
     case 'unschedule': {
@@ -495,7 +503,7 @@ async function main() {
       else console.log('Tandem is not running.');
       break;
     case 'where':
-      console.log(`Home:       ${HOME}\nProfile:    ${PROFILE}  (the browser's sign-ins live here)\nDownloads:  ${downloadDir()}  (files Claude downloads or exports)\nOutbox:     ${path.join(HOME, 'outbox')}  (put files here for Claude to upload, or a spreadsheet for it to read a list from)\nRecords:    ${path.join(HOME, 'runs')}\nRoutines:   ${ROUTINES}\nSettings:   ${CONFIG}\nSite rules: ${POLICY}\nAction log: ${ACTIVITY_LOG}`);
+      console.log(`Home:       ${HOME}\nProfile:    ${PROFILE}  (the browser's sign-ins live here)\nDownloads:  ${downloadDir()}  (files ${ASSISTANT} downloads or exports)\nOutbox:     ${path.join(HOME, 'outbox')}  (put files here for ${ASSISTANT} to upload, or a spreadsheet for it to read a list from)\nRecords:    ${path.join(HOME, 'runs')}\nRoutines:   ${ROUTINES}\nSettings:   ${CONFIG}\nSite rules: ${POLICY}\nAction log: ${ACTIVITY_LOG}`);
       break;
     default:
       process.stdout.write(HELP);

@@ -1,6 +1,7 @@
 // Saved sites and their sign-in health, plus the robots.txt check used before collecting
 // many pages.
 import { S, Refuse, sleep, attach, settle, logEvent, writeStartPage, requireAccess, cleanUrl } from './core.js';
+import { CLI } from './paths.js';
 import { signInProbe, detectWall } from './pageside.js';
 import { loadSites, saveSites, hostOf } from './config.js';
 
@@ -39,7 +40,7 @@ export async function checkSite(ctx, which) {
   if (!which) todo = Object.keys(sites).map((n) => ({ name: n, ...sites[n] }));
   else if (sites[which]) todo = [{ name: which, ...sites[which] }];
   else todo = [{ name: hostOf(cleanUrl(which)), url: cleanUrl(which), adhoc: true }];
-  if (!todo.length) throw new Refuse('No sites are saved yet. The user adds one in the panel (Sites tab, the button "Keep an eye on this sign-in", with the site in front) or with `tandem sites add <name> <url>`. You can also pass a url to check one page.');
+  if (!todo.length) throw new Refuse('No sites are saved yet. The user adds one in the panel (Sites tab, the button "Keep an eye on this sign-in", with the site in front) or with `' + CLI + ' sites add <name> <url>`. You can also pass a url to check one page.');
   const out = [];
   for (const s of todo) {
     let r;

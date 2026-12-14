@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="vendor/xterm.css">
 <link rel="stylesheet" href="panel.css">
 </head>
-<body>
+<body class="connecting">
 <header>
   <img src="icons/icon48.png" alt="" width="22" height="22">
   <h1>Tandem</h1>
@@ -28,7 +28,7 @@
 </section>
 
 <nav class="tabs" role="tablist">
-  <button role="tab" data-tab="claude" class="on">Claude</button>
+  <button role="tab" data-tab="claude" class="on" data-openai-text="Start">Claude</button>
   <button role="tab" data-tab="routines">Routines <span id="routineDot" class="pip" hidden></span></button>
   <button role="tab" data-tab="sites">Sites</button>
   <button role="tab" data-tab="activity">Results</button>
@@ -37,11 +37,27 @@
 
 <main>
   <section id="tab-claude" class="tab on">
-    <div class="seg modes" role="group" aria-label="How to talk to Claude">
+    <div id="openaiView" class="chatscroll chatempty" hidden>
+      <p class="big">Ask in ChatGPT or Codex</p>
+      <p>Use a conversation on your Mac with Tandem enabled. This panel lets you watch the job and take over.</p>
+      <div class="first">
+        <ol>
+          <li><strong>Open your site in this window.</strong> Sign in yourself, or <button id="openaiPractice" class="linkish">open the practice site</button> and use any email and the password <strong>practice</strong>.</li>
+          <li><strong>Ask in the desktop app.</strong> Try “Use Tandem to summarize the page I have open.”</li>
+          <li><strong>Watch here.</strong> Review requests above. Open <a href="#" data-go="activity">Results</a> for saved files and the steps taken.</li>
+        </ol>
+      </div>
+      <h2>Copy a request</h2>
+      <div id="openaiIdeas" class="chips"></div>
+      <h2>Before you share a page</h2>
+      <p class="muted">Tandem can send tab titles, addresses and page content to OpenAI. Use only sites and data you have permission to share. Set limits under <a href="#" data-go="sites">Sites</a>.</p>
+      <button class="linkish" data-open="setup">ChatGPT and Codex setup guide</button>
+    </div>
+    <div class="seg modes claude-only" role="group" aria-label="How to talk to Claude">
       <button id="modeChat" class="on" title="Talk to Claude in a chat">Chat</button>
       <button id="modeTerm" title="Use Claude Code in a terminal">Terminal</button>
     </div>
-    <div id="chatView" class="chat">
+    <div id="chatView" class="chat claude-only">
       <div id="chatScroll" class="chatscroll">
         <div id="chatEmpty" class="chatempty">
           <p class="big">What should Claude do in this browser?</p>
@@ -85,7 +101,7 @@
         <button id="chatNew" class="quiet" title="Clear this conversation and start a new one">New chat</button>
       </div>
     </div>
-    <div id="termView" class="termview" hidden>
+    <div id="termView" class="termview claude-only" hidden>
     <div class="ask">
       <textarea id="ask" rows="2" placeholder="Ask Claude to do something in this browser…"></textarea>
       <button id="askSend" class="primary" title="Send to Claude (starts Claude if it is not running)">Send</button>
@@ -107,9 +123,9 @@
   </section>
 
   <section id="tab-routines" class="tab">
-    <p class="lead">A routine is a job Claude has learned, written down in plain words. You read it and approve it once. After that it runs without asking, when you press Run or at a time you set.</p>
+    <p class="lead" data-openai-text="Review a saved job here. After you approve it, ask ChatGPT or Codex to run it by name. This profile has no automatic schedules.">A routine is a job Claude has learned, written down in plain words. You read it and approve it once. After that it runs without asking, when you press Run or at a time you set.</p>
     <div class="row wrap">
-      <button id="routineTeach" class="primary" title="Do the job once with Claude in the chat, then have it saved">Teach Claude a routine</button>
+      <button id="routineTeach" class="primary claude-only" title="Do the job once with Claude in the chat, then have it saved">Teach Claude a routine</button>
       <button id="routineNew" title="Fill in a short form: what to do, on which site, and where the files go">Write one myself</button>
     </div>
     <div id="routineList" class="list"></div>
@@ -120,11 +136,11 @@
   </section>
 
   <section id="tab-sites" class="tab">
-    <p class="lead">Sign in to a site once in this browser and Tandem keeps you signed in. Claude never sees or types a password.</p>
+    <p class="lead" data-openai-text="Sign in yourself in this window. Tandem keeps this profile’s sign-ins separate from your other browsers.">Sign in to a site once in this browser and Tandem keeps you signed in. Claude never sees or types a password.</p>
     <div class="card" id="hereCard">
       <div class="k">This page</div>
       <div id="hereHost" class="v"></div>
-      <div class="k">Here, Claude may</div>
+      <div class="k" data-openai-text="Here, ChatGPT or Codex may">Here, Claude may</div>
       <div class="seg" id="hereMode" role="group" aria-label="What Claude may do on this site">
         <button data-mode="ask" title="Claude may act here, and asks you before anything irreversible">Act, asking first</button>
         <button data-mode="read" title="Claude may only look, search and download here">Look only</button>
@@ -141,16 +157,16 @@
   </section>
 
   <section id="tab-activity" class="tab">
-    <p class="lead">What Claude's jobs brought back, newest first.</p>
+    <p class="lead" data-openai-text="Files and reports from this profile, newest first.">What Claude's jobs brought back, newest first.</p>
     <div id="resultList" class="list"></div>
     <div class="row wrap">
       <button data-open="downloads" title="Where files go when a job has no folder of its own">Downloads folder</button>
-      <button data-open="outbox" title="A folder for files you hand to Claude: a spreadsheet with your list of names, or a file for it to upload to a site. Claude can use nothing else on your Mac.">Files for Claude</button>
+      <button data-open="outbox" data-openai-text="Files for Tandem" data-openai-title="Put a spreadsheet here for Tandem to read, or a file to upload to a site." title="A folder for files you hand to Claude: a spreadsheet with your list of names, or a file for it to upload to a site. Claude can use nothing else on your Mac.">Files for Claude</button>
     </div>
     <h2>Just now</h2>
     <ol id="recent" class="steps"></ol>
     <details class="more">
-      <summary>Everything Claude did, step by step</summary>
+      <summary data-openai-text="Step-by-step records">Everything Claude did, step by step</summary>
       <div id="runList" class="list"></div>
       <div class="row wrap"><button data-open="log">Full log</button></div>
     </details>
@@ -158,19 +174,19 @@
 
   <section id="tab-help" class="tab">
     <h2>What this is</h2>
-    <p>This window is a browser you share with Claude. You sign in to your sites here; Claude does jobs in them for you. You can watch, and take over at any moment.</p>
+    <p data-openai-text="Use this window with ChatGPT or Codex on your Mac. Sign in here, then ask for the job in the app with Tandem enabled.">This window is a browser you share with Claude. You sign in to your sites here; Claude does jobs in them for you. You can watch, and take over at any moment.</p>
     <h2>What you can do</h2>
     <ul class="features">
-      <li><strong>Ask for a one-off job.</strong> Type it in the box on the Claude tab. <a href="#" data-go="claude">Go</a></li>
+      <li><strong>Ask for a one-off job.</strong> <span data-openai-text="Copy a request from Start and paste it in your conversation.">Type it in the box on the Claude tab.</span> <a href="#" data-go="claude">Go</a></li>
       <li><strong>Fetch files.</strong> Every file on a page, or for a whole list of people, kept exactly as the site has them, in a folder per person. Next time, only what is new.</li>
       <li><strong>Collect data.</strong> Tables, lists, search results and saved reports, as a spreadsheet that opens in Excel.</li>
-      <li><strong>Use several tabs at once.</strong> Keep a list open in one tab (a Google Sheet of names and ids, say) and the site in another, and tell Claude which is which. A list in an Excel file works too: put it in <button class="linkish" data-open="outbox">Files for Claude</button>.</li>
-      <li><strong>Teach a routine.</strong> Do a job once with Claude, then have it saved. You approve it once and it runs on its own, daily if you like. <a href="#" data-go="routines">Go</a></li>
+      <li><strong>Use several tabs at once.</strong> <span data-openai-text="Name each tab in your request. To use a list in a spreadsheet file, put it in">Keep a list open in one tab (a Google Sheet of names and ids, say) and the site in another, and tell Claude which is which. A list in an Excel file works too: put it in</span> <button class="linkish" data-open="outbox" data-openai-text="Files for Tandem">Files for Claude</button>.</li>
+      <li><strong>Teach a routine.</strong> <span data-openai-text="Ask to save a job as a routine, review it here and ask for it by name next time.">Do a job once with Claude, then have it saved. You approve it once and it runs on its own, daily if you like.</span> <a href="#" data-go="routines">Go</a></li>
       <li><strong>See what came back.</strong> Each job's files, its summary and every step it took. <a href="#" data-go="activity">Go</a></li>
       <li><strong>Check your sign-ins.</strong> See which sites still have you signed in. <a href="#" data-go="sites">Go</a></li>
       <li><strong>Practice first.</strong> <a href="#" id="practiceOpen2">Open the practice site</a>: made-up applicants, files and reports to try a job on.</li>
     </ul>
-    <h2>What Claude will never do here</h2>
+    <h2 data-openai-text="What Tandem tools will never do here">What Claude will never do here</h2>
     <ul class="features">
       <li>Type a password, a one-time code or card details. Those are handed to you.</li>
       <li>Answer an "are you human" check, or get round a site that says no.</li>
@@ -180,7 +196,7 @@
     <h2>More</h2>
     <div class="row wrap">
       <button data-open="setup">Getting-started guide</button>
-      <button data-open="readme">Full manual</button>
+      <button data-open="readme" class="claude-only">Full manual</button>
       <button id="notifyTest">Send me a test alert</button>
     </div>
     <p id="about" class="muted"></p>

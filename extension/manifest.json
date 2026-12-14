@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tandem",
   "version": "0.6.1",
-  "description": "The Tandem panel: a terminal for Claude, your routines, and the controls for the browser you share with Claude.",
+  "description": "The Tandem panel lets you take control of the browser, review approvals and find your saved files.",
   "permissions": ["sidePanel", "tabs"],
   "action": {
     "default_title": "Tandem panel",

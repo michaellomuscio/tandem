@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ROUTINES } from './paths.js';
+import { ROUTINES, OPENAI } from './paths.js';
 import { cleanName, readRoutine } from './routines.js';
 import { findNode } from './where.js';
 
@@ -73,6 +73,7 @@ export function unschedule(name) {
 
 // In words, for lists: "weekdays at 7:00", "every day at 6:30", or '' when not scheduled.
 export function scheduleOf(name) {
+  if (OPENAI) return ''; // launchd jobs belong to the Claude profile.
   let raw;
   try { raw = fs.readFileSync(plistPath(name), 'utf8'); } catch { return ''; }
   const num = (k) => { const m = new RegExp(`<key>${k}</key><integer>(\\d+)</integer>`).exec(raw); return m ? Number(m[1]) : null; };

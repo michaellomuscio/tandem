@@ -1,7 +1,12 @@
 import os from 'node:os';
 import path from 'node:path';
 
-export const HOME = process.env.TANDEM_HOME || path.join(os.homedir(), '.tandem');
+// OpenAI has a separate daemon, sign-ins, grants and files. An inherited
+// TANDEM_HOME must never accidentally connect it to the Claude profile.
+export const OPENAI = process.env.TANDEM_OPENAI === '1';
+export const ASSISTANT = OPENAI ? 'ChatGPT / Codex' : 'Claude';
+export const CLI = OPENAI ? 'tandem --openai' : 'tandem';
+export const HOME = OPENAI ? path.join(os.homedir(), '.tandem-openai') : process.env.TANDEM_HOME || path.join(os.homedir(), '.tandem');
 export const PROFILE = path.join(HOME, 'profile');
 export const SOCK = path.join(HOME, 'daemon.sock');
 export const ACTIVITY_LOG = path.join(HOME, 'activity.log');

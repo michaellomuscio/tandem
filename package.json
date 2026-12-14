@@ -2,7 +2,7 @@
   "name": "tandem-browser",
   "version": "0.6.1",
   "private": true,
-  "description": "A dedicated browser Claude can drive, with saved sign-ins, that you can watch and take over at any time.",
+  "description": "A dedicated browser Claude, ChatGPT or Codex can drive, with saved sign-ins, that you can watch and take over at any time.",
   "license": "MIT",
   "author": "Lomuscio Labs LLC",
   "homepage": "https://github.com/michaellomuscio/tandem#readme",
@@ -15,7 +15,8 @@
     "tandem": "bin/tandem.js"
   },
   "scripts": {
-    "test": "node test/e2e.mjs && node test/data.mjs && node test/panel.mjs",
+    "test": "node test/install-openai.mjs && node test/profiles.mjs && node test/e2e.mjs && node test/data.mjs && node test/panel.mjs",
+    "test:codex": "node test/codex.mjs",
     "postinstall": "node tools/postinstall.js"
   },
   "engines": {

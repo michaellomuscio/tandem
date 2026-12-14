@@ -1,6 +1,8 @@
 # Tandem
 
-**A browser on your Mac that you share with Claude.** You sign in to your school's systems. Claude does the clicking and brings back the reports and files.
+**A browser on your Mac that you share with Claude, ChatGPT desktop or Codex.** You sign in to your school's systems. Your assistant does the clicking and brings back the reports and files.
+
+**Using ChatGPT desktop or Codex?** [Follow the Mac setup and try a practice report](OPENAI.md). The new connection uses a separate browser profile. The steps below cover Claude, including the built-in chat and scheduled routines.
 
 > **Not a technical person? You are in the right place.** This page is on GitHub, a website where software is shared. You do not need a GitHub account, and you can ignore the list of files at the top of the page. Everything you need is in the links and steps below.
 

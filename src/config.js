@@ -5,7 +5,7 @@
 //   sites.json   the sites you have signed in to, for `tandem check`
 import fs from 'node:fs';
 import path from 'node:path';
-import { HOME, CONFIG, POLICY, SITES, OUTBOX, ROUTINES, RUNS, expand } from './paths.js';
+import { CLI, ASSISTANT, OPENAI, TELEGRAM_ENV, HOME, CONFIG, POLICY, SITES, OUTBOX, ROUTINES, RUNS, expand } from './paths.js';
 
 const DEFAULT_CONFIG = {
   downloadDir: path.join(HOME, 'downloads'),
@@ -16,13 +16,13 @@ const DEFAULT_CONFIG = {
     mac: true,
     command: '',
     remindMinutes: [5, 15],
-    telegram: { enabled: false, chatId: '', tokenFile: '~/.tandem/telegram.env', buttons: false, apiBase: 'https://api.telegram.org' },
+    telegram: { enabled: false, chatId: '', tokenFile: OPENAI ? TELEGRAM_ENV : '~/.tandem/telegram.env', buttons: false, apiBase: 'https://api.telegram.org' },
   },
 };
 
 const DEFAULT_POLICY = {
   _help: [
-    'unlisted: what Claude may do on sites not named below: "ask", "read" or "blocked".',
+    `unlisted: what ${ASSISTANT} may do on sites not named below: "ask", "read" or "blocked".`,
     'sites: per-site mode. "ask" = may act, but you approve anything that looks irreversible.',
     '       "read" = may look and click around, never type, upload or press a risky button. "blocked" = may not open it.',
     'alwaysAsk / neverAsk: button labels per site that always / never need your approval.',
@@ -143,7 +143,7 @@ export function checkUploadPath(p) {
   }
   throw new Error(
     `${p} is outside the folders Tandem may upload from (${(cfg.uploadRoots || []).join(', ')}). ` +
-      'Ask the user to copy the file into one of them, or to add its folder with `tandem allow-upload <folder>`.',
+      `Ask the user to copy the file into one of them, or to add its folder with \`${CLI} allow-upload <folder>\`.`,
   );
 }
 

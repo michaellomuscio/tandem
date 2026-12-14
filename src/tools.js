@@ -18,6 +18,7 @@ import { checkNew, markSeen, writeRoutine, readRoutine, listRoutines, rulesFor, 
 import { refreshRoutine } from './core.js';
 import { runDirFor, runOf, filesOf, filesText, writeResult } from './record.js';
 import { notify } from './notify.js';
+import { OPENAI, ASSISTANT, CLI } from './paths.js';
 import { scheduleOf } from './schedule.js';
 
 const RECIPES = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), 'recipes');
@@ -82,7 +83,7 @@ export const TOOLS = {
       if (S.mode !== 'claude') {
         const mine = S.reasons.find((r) => r.sessionId === ctx.session.id);
         lines.push(mine ? `The user is in control (you asked: ${mine.reason}). Wait with wait_for_user.` : 'The user has taken control. Do nothing in the browser until they hand back (wait_for_user).');
-      } else lines.push('Claude may drive the browser.');
+      } else lines.push(`${ASSISTANT} may drive the browser.`);
       for (const a of S.approvals.filter((x) => x.sessionId === ctx.session.id)) {
         lines.push(a.status === 'pending' ? `Waiting for the user to approve: ${a.what} on ${a.host}.` : `Approved by the user (make the same call again within 10 minutes): ${a.what} on ${a.host}.`);
       }
@@ -645,8 +646,9 @@ export const TOOLS = {
       logEvent(ctx, null, 'save_routine', saved.name, `${saved.existed ? 'rewrote' : 'wrote'} the routine ${quote(saved.name)} for you to approve`);
       return text(
         `${saved.existed ? 'Rewrote' : 'Saved'} the routine ${quote(saved.name)} at ${saved.file}. It will not run on its own until the user approves it; you cannot approve it for them.\n` +
-          `Tell the user to read it and approve it, either in the Tandem panel at the side of the browser (Routines, then "Review and approve") or in Terminal with:  tandem routines approve ${saved.name}\n` +
-          `After that they can run or schedule it from the panel, ask you to run it (you then call start_routine), or use:  tandem run ${saved.name}   and   tandem schedule ${saved.name} --hour 7 --weekdays` +
+          `Tell the user to read it and approve it, either in the Tandem panel at the side of the browser (Routines, then "Review and approve") or in Terminal with:  ${CLI} routines approve ${saved.name}\n` +
+          (OPENAI ? 'After approval they can ask you to run it in a conversation with start_routine.' :
+            `After that they can run or schedule it from the panel, ask you to run it (you then call start_routine), or use:  tandem run ${saved.name}   and   tandem schedule ${saved.name} --hour 7 --weekdays`) +
           (r && r.allow.length && !r.sites.length ? '\nNote: the allow list has no effect without a sites list.' : ''),
       );
     },
@@ -678,7 +680,7 @@ export const TOOLS = {
       if (r.saveError) throw new Refuse(`The routine's save_to folder cannot be used: ${r.saveError}`);
       if (!r.approved) {
         throw new Refuse(
-          `The routine ${quote(r.name)} ${r.changed ? 'has changed since the user approved it' : 'has not been approved by the user yet'}, so it cannot run on its own. Only the user can approve it: in the Tandem panel at the side of the browser (Routines, then "Review and approve"), or in Terminal with: tandem routines approve ${r.name}. You cannot approve it for them. Tell them that, and stop.`,
+          `The routine ${quote(r.name)} ${r.changed ? 'has changed since the user approved it' : 'has not been approved by the user yet'}, so it cannot run on its own. Only the user can approve it: in the Tandem panel at the side of the browser (Routines, then "Review and approve"), or in Terminal with: ${CLI} routines approve ${r.name}. You cannot approve it for them. Tell them that, and stop.`,
         );
       }
       s.routineName = r.name;
@@ -709,18 +711,23 @@ export const TOOLS = {
   wait_for_user: {
     tab: 'none', free: true, passive: true,
     async fn({ timeout_seconds }, ctx) {
-      const limit = Math.min(Math.max(Number(timeout_seconds) || 50, 1), 110) * 1000;
+      const limit = Math.min(Math.max(Number(timeout_seconds) || 50, 1), OPENAI ? 50 : 110) * 1000;
       const mine = () => S.approvals.some((a) => a.sessionId === ctx.session.id && a.status === 'pending');
       const waitingOn = S.mode !== 'claude' ? 'control' : mine() ? 'approval' : '';
       await waitUntil(() => S.mode === 'claude' && !mine(), limit);
       const out = [];
+      const denied = ctx.session.denial;
+      if (denied) {
+        delete ctx.session.denial;
+        out.push(`The user said no to ${denied.what} on ${denied.host}. Do not retry. Ask the user what they want.`);
+      }
       if (S.mode !== 'claude') out.push('The user still has control. Wait longer (call wait_for_user again) or check in with them in the conversation.');
       else if (mine()) out.push('The user has not answered the approval request yet. Wait longer (call wait_for_user again) or ask them in the conversation.');
-      else {
+      else if (!denied) {
         const ok = S.approvals.filter((a) => a.sessionId === ctx.session.id && a.status === 'approved' && !a.used);
         if (ok.length) out.push(`The user approved: ${ok.map((a) => `${a.what} on ${a.host}`).join('; ')}. Make the same call again now.`);
         else if (waitingOn === 'approval') out.push('The approval request was answered with no. Do not retry it; ask the user what they want.');
-        else out.push(waitingOn === 'control' ? 'The user handed the browser back. Take a fresh snapshot before acting: the page may have changed.' : 'Claude may drive the browser. Nothing is waiting on the user.');
+        else out.push(waitingOn === 'control' ? 'The user handed the browser back. Take a fresh snapshot before acting: the page may have changed.' : `${ASSISTANT} may drive the browser. Nothing is waiting on the user.`);
       }
       const note = takeNote(ctx.session);
       if (note) out.push(`Note the user left for you when handing back (their own words): "${note}"`);
@@ -733,7 +740,7 @@ async function gateEnter(ctx, rec, info) {
   const host = hostOf(rec.page.url());
   if (!assessRisk(info, host)) return;
   if (allowedByRoutine(ctx, rec, `press Enter to submit ${quote(info.label)}`)) return;
-  if (modeFor(rec.page.url(), ctx.session.overlay) === 'read') throw new Refuse(`Pressing Enter would submit ${quote(info.label)}, and ${host} is read-only for Claude here.`);
+  if (modeFor(rec.page.url(), ctx.session.overlay) === 'read') throw new Refuse(`Pressing Enter would submit ${quote(info.label)}, and ${host} is read-only for ${ASSISTANT} here.`);
   await needApproval(ctx, rec, `press Enter to submit ${quote(info.label)}`);
 }
 
@@ -742,7 +749,7 @@ async function requireActOn(ctx, rec, el, verb) {
   const url = rec.page.url();
   if (modeFor(url, ctx.session.overlay) !== 'read') return;
   const purpose = await el.evaluate(fieldPurpose).catch(() => 'form');
-  if (purpose === 'form') throw new Refuse(`${hostOf(url)} is read-only for Claude here: it may search, filter and download, but not ${verb} a form field. Tell the user if the task needs that.`);
+  if (purpose === 'form') throw new Refuse(`${hostOf(url)} is read-only for ${ASSISTANT} here: it may search, filter and download, but not ${verb} a form field. Tell the user if the task needs that.`);
 }
 
 export { shot };

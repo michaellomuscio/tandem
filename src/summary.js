@@ -1,6 +1,7 @@
 // The summary of a run, as a page a person can open from the folder the files are in:
 // Claude's report in readable form, then Tandem's own exact list of the files saved, each a
 // link. Nothing in a report is trusted as HTML: every word is escaped before it is placed.
+import { ASSISTANT } from './paths.js';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -109,10 +110,10 @@ export function summaryHtml({ name, when, report, files = [], base, ok = true })
 </style></head><body>
 <h1>${esc(name)}</h1>
 <p class="when">${esc(d.toLocaleString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${ok ? '' : ' · <span class="bad">this run ended with a problem</span>'}</p>
-${String(report || '').trim() ? mdHtml(report) : '<p class="none">Claude gave no report for this run.</p>'}
+${String(report || '').trim() ? mdHtml(report) : '<p class="none">There was no report for this run.</p>'}
 <h2>Files saved in this run${files.length ? ` (${files.length})` : ''}</h2>
 ${filesHtml}
-<p class="foot">The report above was written by Claude. The list of files was written by Tandem from its own record of what was saved.</p>
+<p class="foot">The report above was written by ${ASSISTANT}. The list of files was written by Tandem from its own record of what was saved.</p>
 </body></html>
 `;
 }

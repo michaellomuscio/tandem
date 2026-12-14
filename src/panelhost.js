@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { HOME, PROFILE, ROUTINES, OUTBOX, ACTIVITY_LOG } from './paths.js';
+import { HOME, PROFILE, ROUTINES, OUTBOX, ACTIVITY_LOG, OPENAI, ASSISTANT, CLI } from './paths.js';
 import { loadConfig, loadPolicy, savePolicy, loadSites, saveSites, downloadDir, hostOf } from './config.js';
 import { S, sleep, requestPause, resume, decide, ensureBrowser, attach, bringToFront, cleanUrl, writeStartPage, getSession, onChange, isTab, frontTab } from './core.js';
 import { listRoutines, readRoutine, approveRoutine, revokeRoutine, describeRows, writeRoutine, routineFile, checkSaveTo, cleanName, APPROVED } from './routines.js';
@@ -177,7 +177,7 @@ export async function openPanel({ toggle = false, launch = true } = {}) {
   await ensureBrowser();
   if (P.starting) await P.starting;
   if (P.status !== 'ready' || !P.cdp || P.cdp.closed) {
-    if (P.status === 'restart') return 'The panel needs the Tandem browser to be reopened once: run `tandem stop`, then `tandem show`. Your sign-ins are kept.';
+    if (P.status === 'restart') return `The panel needs the Tandem browser to be reopened once: run \`${CLI} stop\`, then \`${CLI} show\`. Your sign-ins are kept.`;
     return `The panel is not available${P.reason ? ` (${P.reason})` : ''}.`;
   }
   const wasOpen = P.panels.size > 0;
@@ -198,7 +198,7 @@ export function stopPanel() {
   P.status = 'off';
   for (const j of P.jobs.values()) { try { j.child.kill(); } catch {} }
   if (P.practice) { try { P.practice.close(); } catch {} P.practice = null; }
-  chatShutdown();
+  if (!OPENAI) chatShutdown();
   killPty();
   if (P.cdp) P.cdp.close();
 }
@@ -211,9 +211,9 @@ function sendTo(sessionId, msg) {
 }
 const sendAll = (msg) => { for (const sid of P.panels.keys()) sendTo(sid, msg); };
 const toast = (text, kind) => sendAll({ type: 'toast', text, kind });
-chatInit({ send: sendAll, workFolder: () => workFolder(), refresh: () => pushState(true) });
+if (!OPENAI) chatInit({ send: sendAll, workFolder: () => workFolder(), refresh: () => pushState(true) });
 // Folders the chat's own cards point at (a job that saved files in this conversation).
-const chatFolders = () => chatCards().map((x) => x.folder).filter(Boolean);
+const chatFolders = () => OPENAI ? [] : chatCards().map((x) => x.folder).filter(Boolean);
 
 const whenOf = (t) => {
   const d = new Date(t);
@@ -261,7 +261,7 @@ function slowParts() {
   const cfg = loadConfig();
   const policy = loadPolicy();
   const sites = loadSites();
-  const claude = findClaude();
+  const claude = OPENAI ? null : findClaude();
   const runs = listRuns().filter((r) => r.events.length);
   // What recent jobs left behind: the newest dozen that saved files or ended with a report.
   const results = [];
@@ -272,7 +272,7 @@ function slowParts() {
     const folder = folderOf(files);
     results.push({
       id: r.name,
-      label: (o && o.routine) || r.meta.label || 'claude',
+      label: (o && o.routine) || r.meta.label || (OPENAI ? ASSISTANT : 'claude'),
       routine: (o && o.routine) || '',
       when: whenOf((o && o.ended) || r.events[r.events.length - 1].t),
       ok: o ? !!o.ok : true,
@@ -295,17 +295,17 @@ function slowParts() {
         sites: r.sites,
         mode: r.mode,
         saveTo: r.saveTo,
-        schedule: scheduleOf(r.name),
+        schedule: OPENAI ? '' : scheduleOf(r.name),
         hasLog: fs.existsSync(path.join(ROUTINES, r.name + '.log')),
         last: last ? { id: last.id, when: last.when, ok: last.ok, count: last.count, folder: last.folder || r.saveTo, summary: last.summary } : null,
       };
     }),
     sites: Object.keys(sites).map((n) => ({ name: n, url: sites[n].url, status: sites[n].status || '', checked: sites[n].checked || '' })),
     policy: { unlisted: policy.unlisted, sites: policy.sites },
-    runs: runs.slice(-8).reverse().map((r) => ({ id: r.name, label: r.meta.label || 'claude', when: whenOf(r.events[0].t), recap: recap(r).replace(/^Session [^:]*: /, '') })),
+    runs: runs.slice(-8).reverse().map((r) => ({ id: r.name, label: r.meta.label || (OPENAI ? ASSISTANT : 'claude'), when: whenOf(r.events[0].t), recap: recap(r).replace(/^Session [^:]*: /, '') })),
     results,
     notify: { mac: !!cfg.notify.mac, telegram: telegramReady() },
-    claude: { found: !!claude.path && !!findNode(), via: claude.via, node: !!findNode() },
+    claude: claude && { found: !!claude.path && !!findNode(), via: claude.via, node: !!findNode() },
   };
   P.slowAt = Date.now();
   return P.slow;
@@ -318,6 +318,8 @@ function buildState() {
   return {
     type: 'state',
     version: VERSION,
+    openai: OPENAI,
+    assistant: ASSISTANT,
     mode: S.mode,
     reasons: S.reasons.map((r) => ({ reason: r.reason, who: r.label })),
     approval: ap ? { id: ap.id, who: ap.who, what: ap.what, host: ap.host } : null,
@@ -332,7 +334,7 @@ function buildState() {
     otherTabs: [...S.pages.values()].filter((rec) => rec.owner && ((S.sessions.get(rec.owner) || {}).label !== 'panel chat')).map((rec) => { try { return rec.page.url(); } catch { return ''; } }).filter(Boolean),
     notify: slow.notify,
     claude: slow.claude,
-    term: { available: P.ptyLib !== null, reason: P.ptyReason, claudeRunning: fg.claude, busy: fg.busy },
+    term: { available: !OPENAI && P.ptyLib !== null, reason: P.ptyReason, claudeRunning: fg.claude, busy: fg.busy },
   };
 }
 
@@ -581,9 +583,12 @@ const you = () => getSession({ id: 'you', label: 'you' });
 
 async function onMessage(sid, m) {
   const reply = (msg) => sendTo(sid, msg);
+  // An old panel may still have the chat or terminal open. Never start Claude or
+  // modify its launchd schedules from the separate ChatGPT / Codex profile.
+  if (OPENAI && /^(?:chat-|term-|claude-start$|ask$|routine-(?:run|stop|schedule|unschedule)$)/.test(m.type)) return;
   try {
     switch (m.type) {
-      case 'hello': P.lastState = ''; reply(buildState()); chatReplay(reply); break;
+      case 'hello': P.lastState = ''; reply(buildState()); if (!OPENAI) chatReplay(reply); break;
       case 'chat-ask': {
         let note = '';
         try { note = await tabsNote(); } catch {}
@@ -615,7 +620,7 @@ async function onMessage(sid, m) {
       case 'ask': { const t = String(m.text || '').replace(/\s+/g, ' ').trim().slice(0, 4000); if (t) await startClaude(t); break; }
 
       case 'open': {
-        const map = { downloads: downloadDir(), outbox: OUTBOX, log: ACTIVITY_LOG, setup: path.join(root, 'SETUP.md'), readme: path.join(root, 'MANUAL.md') };
+        const map = { downloads: downloadDir(), outbox: OUTBOX, log: ACTIVITY_LOG, setup: path.join(root, OPENAI ? 'OPENAI.md' : 'SETUP.md'), readme: path.join(root, 'MANUAL.md') };
         const target = map[m.what];
         if (!target) break;
         if (m.what === 'downloads' || m.what === 'outbox') fs.mkdirSync(target, { recursive: true });
@@ -624,8 +629,8 @@ async function onMessage(sid, m) {
         break;
       }
       case 'notify-test': {
-        const sent = await notify({ text: 'Tandem test: this is how you will be told when Claude needs you.', kind: 'test' });
-        reply({ type: 'toast', text: sent && sent.length ? `Sent by: ${sent.join(', ')}.` : 'No alert is set up. A Mac banner is the default; `tandem notify setup` adds your phone.' });
+        const sent = await notify({ text: `Tandem test: this is how you will be told when ${ASSISTANT} needs you.`, kind: 'test' });
+        reply({ type: 'toast', text: sent && sent.length ? `Sent by: ${sent.join(', ')}.` : `No alert is set up. A Mac banner is the default. Use \`${CLI} notify setup\` to add your phone.` });
         break;
       }
 
@@ -644,7 +649,7 @@ async function onMessage(sid, m) {
         if (!r.body || r.saveError) { reply({ type: 'toast', text: 'This routine cannot be approved as it stands.', kind: 'bad' }); break; }
         approveRoutine(r.name);
         logLine('you', '-', 'ROUTINE', `approved ${r.name} (panel)`);
-        reply({ type: 'toast', text: `Approved. "${r.name}" now runs without asking, until its text changes.` });
+        reply({ type: 'toast', text: OPENAI ? `Approved. Ask ChatGPT or Codex to run "${r.name}".` : `Approved. "${r.name}" now runs without asking, until its text changes.` });
         break;
       }
       case 'routine-revoke':
@@ -769,7 +774,7 @@ async function onMessage(sid, m) {
         if (m.mode === p.unlisted) delete p.sites[host]; else p.sites[host] = m.mode;
         savePolicy(p);
         logLine('you', '-', 'POLICY', `${host}: ${m.mode} (panel)`);
-        reply({ type: 'toast', text: `${host}: Claude ${m.mode === 'ask' ? 'may act, and asks before anything irreversible' : m.mode === 'read' ? 'may only look, search and download' : 'may not open it'}.` });
+        reply({ type: 'toast', text: `${host}: ${ASSISTANT} ${m.mode === 'ask' ? 'may act, and asks before anything irreversible' : m.mode === 'read' ? 'may only look, search and download' : 'may not open it'}.` });
         break;
       }
       case 'run-open': {

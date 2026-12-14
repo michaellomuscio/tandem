@@ -11,7 +11,7 @@ import {
 } from './core.js';
 import { clickInfo, extractPage } from './pageside.js';
 import { hostOf, downloadDir, freshPath, safeName, modeFor, checkUploadPath, loadConfig } from './config.js';
-import { expand } from './paths.js';
+import { expand, ASSISTANT, OPENAI } from './paths.js';
 import { checkNew, markSeen } from './routines.js';
 import { readXlsx, readCsv } from './xlsx.js';
 
@@ -365,9 +365,9 @@ function findSavedFile(session, name) {
     if (!fs.statSync(real).isFile()) continue;
     if (roots.some((r) => real === r || real.startsWith(r + path.sep)) || (session.files || []).some((f) => f.path === real)) return real;
     try { return checkUploadPath(real); } catch {}
-    throw new Refuse(`Only files that Tandem saved, or that the user put in the folder for Claude's files (${handed[0] || 'the Tandem outbox'}), can be read this way. Ask the user to put the file there.`);
+    throw new Refuse(`Only files that Tandem saved, or that the user put in the ${OPENAI ? 'Files for Tandem folder' : "folder for Claude's files"} (${handed[0] || 'the Tandem outbox'}), can be read this way. Ask the user to put the file there.`);
   }
-  throw new Refuse(`No file called ${quote(name)} was found among the files Tandem saved or in the folder for Claude's files (${handed[0] || 'the Tandem outbox'}). If it is a list the user has on their computer, ask them to put it in that folder (the panel's Results tab has a button that opens it).`);
+  throw new Refuse(`No file called ${quote(name)} was found among the files Tandem saved or in the ${OPENAI ? 'Files for Tandem folder' : "folder for Claude's files"} (${handed[0] || 'the Tandem outbox'}). If it is a list the user has on their computer, ask them to put it in that folder (the panel's Results tab has a button that opens it).`);
 }
 
 function readSavedTable(file, sheet) {
@@ -485,7 +485,7 @@ export const FILE_TOOLS = {
             out.failed.push(`${label}: left alone, because ${risk === 'form' ? `${quote(ci.label)} submits a form (if it is the export you want, press it with click; Tandem may ask the user first)` : `${quote(ci.label)} reads like an action rather than a file`}`);
             continue;
           }
-          if (f.info.href && modeFor(f.info.href, null) === 'blocked') { out.failed.push(`${label}: it is on ${hostOf(f.info.href)}, which is blocked for Claude`); continue; }
+          if (f.info.href && modeFor(f.info.href, null) === 'blocked') { out.failed.push(`${label}: it is on ${hostOf(f.info.href)}, which is blocked for ${ASSISTANT}`); continue; }
           noteActivity(ctx.session, rec, `saving ${quote(label)}`);
           const get = () => (f.info.href ? fetchUrl(ctx, rec, f.info.href, { into: job.into }) : clickForFile(ctx, rec, f.el, { into: job.into }));
           let got = await get();

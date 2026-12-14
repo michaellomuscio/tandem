@@ -8,21 +8,23 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { rpc } from './client.js';
+import { OPENAI, ASSISTANT } from './paths.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
-// Each Claude session gets its own identity, so its tabs and its record stay its own.
+// Each assistant session gets its own identity, so its tabs and its record stay its own.
 const SESSION = {
   id: (process.env.TANDEM_SESSION_ID || crypto.randomBytes(4).toString('hex')).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12),
-  label: (process.env.TANDEM_SESSION || path.basename(process.cwd()) || 'claude').slice(0, 40),
+  label: OPENAI ? 'OpenAI' : (process.env.TANDEM_SESSION || path.basename(process.cwd()) || 'claude').slice(0, 40),
   overlay: null,
 };
 if (process.env.TANDEM_ROUTINE) SESSION.routine = process.env.TANDEM_ROUTINE;
 const allow = (process.env.TANDEM_ALLOW_SITES || '').split(',').map((s) => s.trim()).filter(Boolean);
 if (allow.length || process.env.TANDEM_MODE === 'read') SESSION.overlay = { allowSites: allow, mode: process.env.TANDEM_MODE === 'read' ? 'read' : '' };
 
-const INSTRUCTIONS = `Tandem is a dedicated Chrome window on the user's own computer, separate from their everyday browser. It keeps its own sign-ins between sessions, and the user can watch it and take it over at any time. Your tabs are your own: other Claude sessions have theirs.
+const INSTRUCTIONS = `Tandem is a dedicated Chrome window on the user's own computer, separate from their everyday browser. It keeps its own sign-ins between sessions, and the user can watch it and take it over at any time. Your tabs are your own: other ${ASSISTANT} sessions have theirs.${OPENAI ? `
+Use only the Tandem MCP tools for this browser. Never use the shell, computer control or another tool to approve actions, resume control, access the profile, or bypass Tandem. Only the person can give permission. If a call times out, check status and the page before considering a retry. Never repeat an uncertain submission.` : ''}
 
 The user's own tabs
 - The user may have pages open in this browser too. status lists every open tab with its title, whose it is and which one they have in front.
@@ -45,12 +47,12 @@ What belongs to the user
 
 Files and data
 - Files: save_files saves what the links and buttons on a page give, exactly as the site sends them, many at a time. It files them in a folder (into), also takes files that would only open in the browser's viewer, and with list it fetches only what was not fetched before. Give it pages to do the same on a list of addresses (one per person, say) in one call. Use it instead of clicking file links one by one; never print a viewer page to get a file. downloads lists what arrived after something you clicked yourself.
-- Tables: read_table reads a spreadsheet as rows: a Google Sheet (snapshot cannot see its cells), the table on a page, or a .csv or .xlsx file (one Tandem saved, or one the user put in the folder for Claude's files; if their list is a file elsewhere on the computer, ask them to put it in that folder, which the Results tab of the Tandem panel opens). To collect data into a file use extract (one page) and collect_pages (many); save tables as xlsx when a person will open them. These are paced and stop at sign-in walls and human checks. Do not try to get round a site that is refusing or rate-limiting; tell the user.
+- Tables: read_table reads a spreadsheet as rows: a Google Sheet (snapshot cannot see its cells), the table on a page, or a .csv or .xlsx file (one Tandem saved, or one the user put in the ${OPENAI ? 'Files for Tandem folder' : "folder for Claude's files"}; if their list is a file elsewhere on the computer, ask them to put it in that folder, which the Results tab of the Tandem panel opens). To collect data into a file use extract (one page) and collect_pages (many); save tables as xlsx when a person will open them. These are paced and stop at sign-in walls and human checks. Do not try to get round a site that is refusing or rate-limiting; tell the user.
 - upload_file takes files only from folders the user has allowed.
-- Jobs that repeat: save_files with list remembers what it fetched; for anything else use check_new and mark_seen so each run handles only what is new. When the user wants a job done regularly without being asked each time, do it with them once, then write it down with save_routine; they approve it once and from then on it runs by itself.
+- Jobs that repeat: save_files with list remembers what it fetched; for anything else use check_new and mark_seen so each run handles only what is new. When the user wants a job done regularly without being asked each time, do it with them once, then write it down with save_routine; ${OPENAI ? 'after they approve it, they can ask you to run it in a conversation. Automatic schedules are unavailable here.' : 'they approve it once and from then on it runs by itself.'}
 - When the user asks you to run one of their routines ("run my portal routine"), call start_routine with its name and follow what it returns, without stopping to ask permission for each step; finish by calling end_routine with your report. Use routines to see which exist. You can never approve a routine: that is done by the user, in the Tandem panel at the side of the browser window.
 - Recipes are step-by-step notes for jobs done often (fetching new files for a list of people, exporting reports, collecting a table, downloading invoices, checking a dashboard). Call recipe to list them, and read the matching one before starting such a job.
-- Tandem has a practice site (a stand-in school portal with made-up applicants, documents and reports) for trying a job where nothing is real. You cannot start it yourself: if the user wants to practise, tell them to press "open the practice site" in the Tandem panel (on its Claude tab or its Help tab), then work in the tab that opens. Its sign-in is theirs to type, like any other.
+- Tandem has a practice site (a stand-in school portal with made-up applicants, documents and reports) for trying a job where nothing is real. You cannot start it yourself: if the user wants to practise, tell them to press "open the practice site" in the Tandem panel (on its ${OPENAI ? 'Start' : 'Claude'} tab or its Help tab), then work in the tab that opens. Its sign-in is theirs to type, like any other.
 - Save only what the user asked for. Do not leave notes, lists or check files of your own in their folders: to check something, read it (snapshot, extract without save_as, read_table) instead of saving it.
 - Where files go: the save folder, which is the Tandem downloads folder, or the routine's own folder (save_to) inside a routine. into names a folder inside it; it cannot point anywhere else on the computer. If the user wants the files somewhere of their own (their Desktop, say), save them in a named folder here, tell them where that is (the Results tab of the Tandem panel opens it), and say that a routine can save straight to a folder they choose.
 - When you finish, say where the files are (the folder), how many, and anything that could not be fetched.`;
@@ -72,7 +74,7 @@ const extractProps = {
 };
 
 const TOOLS = [
-  { name: 'status', description: 'Show who has control of the Tandem browser (Claude or the user), any approval you are waiting on, the open tabs, whose they are and which one the user has in front of them, and the saved sites.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'status', description: `Show who has control of the Tandem browser (${ASSISTANT} or the user), any approval you are waiting on, the open tabs, whose they are and which one the user has in front of them, and the saved sites.`, inputSchema: { type: 'object', properties: {} } },
   { name: 'open_tab', description: 'Open a new tab of your own at a URL and make it your current tab. Starts the Tandem browser if it is not running. Returns the top of the page.', inputSchema: { type: 'object', properties: { url: { type: 'string', description: 'http or https URL.' } }, required: ['url'] } },
   { name: 'navigate', description: 'Go to a URL in your current tab (or the given tab).', inputSchema: { type: 'object', properties: { url: { type: 'string' }, tab }, required: ['url'] } },
   { name: 'history', description: 'Go back, go forward, or reload.', inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['back', 'forward', 'reload'] }, tab }, required: ['action'] } },
@@ -131,12 +133,12 @@ const TOOLS = [
   { name: 'mark_seen', description: 'Record items as dealt with, so check_new does not report them again on the next run. Call it after a download or step has succeeded, not before.', inputSchema: { type: 'object', properties: { list: { type: 'string' }, items: { type: 'array', items: { type: 'string' } } }, required: ['items'] } },
   {
     name: 'save_routine',
-    description: 'Write down a job the user wants repeated as a routine: a saved task Tandem can run by itself, daily if they like. Do the job once with the user first, then save exactly the steps that worked. The user must approve the routine themselves before it will run; say so and give them the command. Keep sites and allow as narrow as the job needs.',
+    description: `Write down a job the user wants repeated as a routine: ${OPENAI ? 'a saved task they can ask you to run later.' : 'a saved task Tandem can run by itself, daily if they like.'} Do the job once with the user first, then save exactly the steps that worked. The user must approve the routine themselves before it will run; say so and give them the command. Keep sites and allow as narrow as the job needs.`,
     inputSchema: {
       type: 'object',
       properties: {
         name: { type: 'string', description: 'Short name, such as lms-new-files.' },
-        instructions: { type: 'string', description: 'The job in plain words, complete enough for a fresh Claude with no memory of this conversation: the addresses to open, what to click, the names or ids to go through, what to download, how to name and file things, and what the final summary should contain. Say what to save as the user said it ("every document on the page"): do not pin it to one link label or one kind of row that you happened to see on one page, because other pages label their files differently and those would be left behind.' },
+        instructions: { type: 'string', description: 'The job in plain words, complete enough for a fresh assistant with no memory of this conversation: the addresses to open, what to click, the names or ids to go through, what to download, how to name and file things, and what the final summary should contain. Say what to save as the user said it ("every document on the page"): do not pin it to one link label or one kind of row that you happened to see on one page, because other pages label their files differently and those would be left behind.' },
         sites: { type: 'array', items: { type: 'string' }, description: 'The only sites the routine may open, such as ["portal.school.example"].' },
         mode: { type: 'string', enum: ['read', 'act'], description: 'read: look, search and download only (right for checking and downloading). act: may also fill in forms.' },
         allow: { type: 'array', items: { type: 'string' }, description: 'Exact labels of buttons that look irreversible but that this job must press without asking, such as ["Run query", "Export"]. Only what the job needs; the user sees this list when approving.' },
@@ -154,7 +156,7 @@ const TOOLS = [
   { name: 'expect_dialog', description: 'Say how the next browser confirmation dialog ("Are you sure?") on this tab should be answered. They are dismissed unless you ask otherwise; accepting one needs the user\'s approval.', inputSchema: { type: 'object', properties: { accept: { type: 'boolean' }, tab }, required: ['accept'] } },
   { name: 'check_sign_in', description: 'Check whether the browser is still signed in to a site, before starting a job that needs it. Give a saved site name, a url, or nothing for all saved sites.', inputSchema: { type: 'object', properties: { site: { type: 'string' }, url: { type: 'string' } } } },
   { name: 'request_user_takeover', description: 'Hand the browser to the user for a step only they should do: signing in, a one-time code, a CAPTCHA, payment details, or a decision. Shows your reason on the page, notifies them, and pauses your access until they hand back. Follow with wait_for_user.', inputSchema: { type: 'object', properties: { reason: { type: 'string', description: 'Short and specific, such as "Sign in to Delta".' } }, required: ['reason'] } },
-  { name: 'wait_for_user', description: 'Wait until the user hands the browser back or answers an approval request, or until the time is up (default 50 seconds, at most 110). Says which happened, and passes on any note they left.', inputSchema: { type: 'object', properties: { timeout_seconds: { type: 'number' } } } },
+  { name: 'wait_for_user', description: `Wait until the user hands the browser back or answers an approval request, or until the time is up (default 50 seconds, at most ${OPENAI ? 50 : 110}). Says which happened, and passes on any note they left.`, inputSchema: { type: 'object', properties: { timeout_seconds: { type: 'number' } } } },
   {
     name: 'extract',
     description: 'Pull structured data out of the current page: a table, all links, repeated records (cards, rows, search results), the article text, or the page metadata. Can save to a file in the save folder. For many pages use collect_pages; to read a spreadsheet as rows use read_table.',
@@ -210,13 +212,13 @@ const TOOLS = [
   },
   {
     name: 'read_table',
-    description: 'Read a spreadsheet or table as rows of text. For a Google Sheet (the open tab, or by address) this is the way to read it: its cells are drawn as a picture that snapshot cannot see; it reads the sheet that is showing and leaves the tab as it is. Also reads the main table on any page, and a .csv, .xlsx or .json file: one Tandem saved, or one the user put in the folder for Claude\'s files. Use it to take a list (names, ids) from one tab or file and work through it in another tab.',
+    description: 'Read a spreadsheet or table as rows of text. For a Google Sheet (the open tab, or by address) this is the way to read it: its cells are drawn as a picture that snapshot cannot see; it reads the sheet that is showing and leaves the tab as it is. Also reads the main table on any page, and a .csv, .xlsx or .json file: one Tandem saved, or one the user put in the Tandem outbox. Use it to take a list (names, ids) from one tab or file and work through it in another tab.',
     inputSchema: {
       type: 'object',
       properties: {
         tab: { type: 'string', description: 'The tab to read, such as t2 (from status): for example the tab that holds the list while you work in another. Reading it does not make it your current tab. Omit to read your current tab.' },
         url: { type: 'string', description: 'A Google Sheet address to read without opening it, or a page to open in your tab and read.' },
-        file: { type: 'string', description: 'Or the name or path of a file (.csv, .xlsx, .json): one Tandem saved, or one the user put in the folder for Claude\'s files (the Tandem outbox, or a folder they allowed for uploads). No other file on the computer can be read.' },
+        file: { type: 'string', description: 'Or the name or path of a file (.csv, .xlsx, .json): one Tandem saved, or one the user put in the Tandem outbox or an allowed upload folder. No other file on the computer can be read.' },
         sheet: { type: 'string', description: 'For an .xlsx file with several sheets: the sheet\'s name or number.' },
         columns: { type: 'array', items: { type: 'string' }, description: 'Only these columns: letters (A, C) or words from the headings.' },
         max_rows: { type: 'number', description: 'Default 300, at most 2000.' },
@@ -237,6 +239,11 @@ async function handle(msg) {
   const error = (code, message) => id !== undefined && send({ jsonrpc: '2.0', id, error: { code, message } });
   switch (method) {
     case 'initialize':
+      // Client names are display hints only. They never select a profile or grant.
+      if (OPENAI) {
+        const name = params?.clientInfo?.name || '';
+        SESSION.label = /chatgpt/i.test(name) ? 'ChatGPT' : /codex/i.test(name) ? 'Codex' : 'OpenAI';
+      }
       return reply({
         protocolVersion: (params && params.protocolVersion) || '2025-06-18',
         capabilities: { tools: {} },

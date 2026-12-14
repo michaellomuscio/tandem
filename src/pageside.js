@@ -81,8 +81,6 @@ function badgeMain(BINDING) {
   const note = mk('input', 'note');
   note.type = 'text';
   note.maxLength = 300;
-  note.placeholder = 'Anything Claude should know? (optional)';
-  note.setAttribute('aria-label', 'Note for Claude');
   const actions = mk('div', 'actions');
   const btnA = mk('button', 'first');
   const btnB = mk('button', 'second');
@@ -109,6 +107,7 @@ function badgeMain(BINDING) {
 
   function render() {
     const m = state.mode;
+    const assistant = state.assistant || 'Claude';
     const ap = m === 'claude' ? state.approval : null;
     const busy = m === 'claude' && !ap && Date.now() < busyUntil && state.activity;
     const compact = m === 'claude' && !ap && !busy && !expanded;
@@ -128,23 +127,25 @@ function badgeMain(BINDING) {
     recent.hidden = !(showRecent && m === 'claude' && !ap && !compact && state.recent.length);
     if (m === 'user') {
       const n = state.reasons.length;
+      note.placeholder = `Anything ${assistant} should know? (optional)`;
+      note.setAttribute('aria-label', `Note for ${assistant}`);
       label.textContent = n
-        ? 'Claude needs you: ' + state.reasons[0].reason + (n > 1 ? ' (+' + (n - 1) + ' more)' : '')
-        : "You're in control. Claude is paused.";
-      btnA.textContent = n ? 'Done, hand back' : 'Hand back to Claude';
+        ? assistant + ' needs you: ' + state.reasons[0].reason + (n > 1 ? ' (+' + (n - 1) + ' more)' : '')
+        : `You're in control. ${assistant} is paused.`;
+      btnA.textContent = n ? 'Done, hand back' : 'Hand back to ' + assistant;
     } else if (m === 'pausing') {
       label.textContent = 'Finishing the current step…';
     } else if (ap) {
-      label.textContent = 'Claude' + (ap.who ? ' (' + ap.who + ')' : '') + ' wants to ' + ap.what + ' on ' + ap.host;
+      label.textContent = assistant + (ap.who ? ' (' + ap.who + ')' : '') + ' wants to ' + ap.what + ' on ' + ap.host;
       btnA.textContent = 'Approve';
       btnB.textContent = 'Deny';
     } else if (busy) {
-      label.textContent = 'Claude' + (state.activity.who ? ' · ' + state.activity.who : '') + ': ' + state.activity.text;
+      label.textContent = assistant + (state.activity.who ? ' · ' + state.activity.who : '') + ': ' + state.activity.text;
       btnA.textContent = 'Take over';
     } else if (compact) {
-      label.textContent = 'Claude idle';
+      label.textContent = acked ? assistant + ' idle' : 'Connecting to Tandem…';
     } else {
-      label.textContent = state.lastAt ? 'Claude is idle (last step ' + ago(state.lastAt) + ')' : 'Claude has not used this browser yet';
+      label.textContent = state.lastAt ? assistant + ' is idle (last step ' + ago(state.lastAt) + ')' : assistant + ' has not used this browser yet';
       btnA.textContent = 'Take over';
     }
     if (!recent.hidden) {

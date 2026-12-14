@@ -9,6 +9,9 @@ import { spawn, fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// The test output folder is inside the checkout even on a build machine.
+process.env.TANDEM_USER_HOME = root;
+delete process.env.TANDEM_OPENAI;
 const home = path.join(root, '.test-home-panel');
 const savedDir = path.join(root, 'test-out-panel');
 const agents = path.join(home, 'agents');
@@ -36,7 +39,7 @@ await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${site.address().port}`;
 
 function client(extraEnv = {}, opts = {}) {
-  const proc = spawn(process.execPath, [path.join(root, 'src/mcp.js')], { env: { ...env, ...extraEnv }, cwd: root, stdio: ['pipe', 'pipe', opts.quiet ? 'ignore' : 'inherit'] });
+  const proc = spawn(process.execPath, [path.join(root, opts.entry || 'src/mcp.js')], { env: { ...env, ...extraEnv }, cwd: root, stdio: ['pipe', 'pipe', opts.quiet ? 'ignore' : 'inherit'] });
   let buf = '';
   let raw = '';
   let nextId = 1;
@@ -497,13 +500,13 @@ try {
   fs.rmSync(home2, { recursive: true, force: true });
   const prof = path.join(home2, 'profile');
   fs.mkdirSync(prof, { recursive: true });
-  const old = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [`--user-data-dir=${prof}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', 'about:blank'], { detached: true, stdio: 'ignore' });
+  const old = spawn(process.env.TANDEM_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [`--user-data-dir=${prof}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', 'about:blank'], { detached: true, stdio: 'ignore' });
   old.unref();
   await until(() => fs.existsSync(path.join(prof, 'DevToolsActivePort')), 15000);
   await sleep(1500);
   const env2 = { ...env, TANDEM_HOME: home2 };
   const C = client({ TANDEM_HOME: home2, TANDEM_SESSION: 'older' });
-  const cli = (args) => new Promise((resolve) => { const c = spawn(process.execPath, [path.join(root, 'bin/tandem.js'), ...args], { env: env2, stdio: ['ignore', 'pipe', 'pipe'] }); let o = ''; c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (o += d)); c.on('close', () => resolve(o)); });
+  const cli = (args, env = env2) => new Promise((resolve) => { const c = spawn(process.execPath, [path.join(root, 'bin/tandem.js'), ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] }); let o = ''; c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (o += d)); c.on('close', () => resolve(o)); });
   r = await C.call('open_tab', { url: base + '/' });
   const said = await cli(['panel', 'open']);
   check('a browser window from an older Tandem keeps working', !r.isError && textOf(r).includes('Panel test page'), textOf(r));
@@ -513,6 +516,48 @@ try {
   C.kill();
   await sleep(1500);
   try { fs.rmSync(home2, { recursive: true, force: true, maxRetries: 10, retryDelay: 400 }); } catch {}
+
+  // The OpenAI profile uses an external conversation even with Claude installed.
+  // Inherit the Claude test home on purpose to catch any cross-profile access.
+  const user = path.join(home, 'openai-user');
+  fs.mkdirSync(user);
+  const openaiEnv = { ...env, HOME: user };
+  const o = client(openaiEnv, { entry: 'src/openai.js' });
+  const dir = path.join(user, '.tandem-openai');
+  try {
+    await o.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'codex', version: '0' } });
+    r = await o.call('open_tab', { url: base + '/danger' });
+    check('the OpenAI server starts an independent browser', !r.isError && !await isRunning(), textOf(r));
+    port = fs.readFileSync(path.join(dir, 'profile', 'DevToolsActivePort'), 'utf8').trim().split('\n')[0];
+    pc = null;
+    check('Start offers practice and prompts for ChatGPT and Codex', !!await until(() => pev(`state?.openai && !document.getElementById('openaiView').hidden && /ChatGPT or Codex/.test(document.body.innerText)`), 12000));
+    check('no Claude panel, terminal, or existing routines', !await vis('chatView') && !await vis('modeTerm') && !await vis('termView') && await pev(`!term && !state.routines.length && !/Claude/.test(document.body.innerText)`));
+    await pclick('#btnTake');
+    check('takeover pauses the OpenAI client', (await o.call('snapshot')).isError && /ChatGPT/.test(await pev(`document.getElementById('btnGive').innerText`)));
+    await pclick('#btnGive');
+    const ref = (/\[(e\d+) button "Delete account"/.exec(textOf(await o.call('snapshot'))) || [])[1];
+    const click = o.call('click', { ref });
+    await until(() => vis('btnDeny'));
+    await pclick('#btnDeny');
+    check('OpenAI requests still require local approval', /The user said no/.test(textOf(await click)) && !/deleted/.test(textOf(await o.call('snapshot'))));
+    await pclick('#openaiPractice');
+    check('the OpenAI panel opens the practice site', !!await until(async () => /Sign in · Practice Academy/.test(textOf(await o.call('status')))));
+    await o.call('save_routine', { name: 'sample', instructions: 'Read the heading.' });
+    await pclick('[data-tab="routines"]');
+    await until(() => pev(`!!document.querySelector('[data-routine="sample"]')`));
+    await pclickText('Review and approve', '#routineList');
+    await pclickText('Approve this routine', '#sheetButtons');
+    check('approved routines have a prompt instead of Claude run and schedule controls', !!await until(() => pev(`/Copy request/.test(document.body.innerText) && !/Run now|Schedule…|Claude/.test(document.body.innerText)`)));
+    // A stale copy of the extension must not be able to start the local Claude chat.
+    await pev(`send({type:'chat-ask',text:'Hello'}); send({type:'routine-run',name:'sample'})`);
+    await sleep(600);
+    check('host ignores Claude launch requests', !fs.existsSync(path.join(dir, 'panel-chat-mcp.json')) && !fs.existsSync(path.join(dir, 'routines', 'sample.log')));
+  } finally {
+    if (pc) { pc.close(); pc = null; }
+    o.kill();
+    await cli(['--openai', 'stop'], openaiEnv);
+    await sleep(1500);
+  }
 } catch (e) {
   check('test run', false, e.stack);
 } finally {

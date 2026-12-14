@@ -4,7 +4,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { HOME, SOCK } from './paths.js';
+import { HOME, SOCK, CLI } from './paths.js';
 import { ensureFiles } from './config.js';
 import {
   S, Halt, Refuse, sleep, fail, guard, getSession, ensureBrowser, getRec, withTab, requireAccess, settlePause, requestPause, resume,
@@ -34,7 +34,7 @@ async function callTool(name, args, sessionInfo) {
     // Standing permission is checked on every step, against the routine file as it is now.
     const r = refreshRoutine(session);
     if (!r) return fail(`The routine "${session.routineName}" no longer exists, so nothing was done. Stop and say so in your report.`);
-    if (!r.approved) return fail(`The routine "${r.name}" ${r.changed ? 'has changed since the user approved it' : 'has not been approved by the user'}, so nothing was done. Stop and say so in your report. They approve it in the Tandem panel, or with: tandem routines approve ${r.name}`);
+    if (!r.approved) return fail(`The routine "${r.name}" ${r.changed ? 'has changed since the user approved it' : 'has not been approved by the user'}, so nothing was done. Stop and say so in your report. They approve it in the Tandem panel, or with: ${CLI} routines approve ${r.name}`);
   }
   if (S.mode !== 'claude' && !tool.free) return fail(TAKEN);
   const ctx = { session, cancelled: false };

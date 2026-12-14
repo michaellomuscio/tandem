@@ -18,7 +18,7 @@ fs.mkdirSync(stage, { recursive: true });
 const copy = (rel, to = rel) => fs.cpSync(path.join(root, rel), path.join(stage, to), { recursive: true, filter: (src) => !src.endsWith('.DS_Store') });
 for (const dir of ['src', 'bin', 'extension', 'recipes', 'examples']) copy(dir);
 // The README is the project's web page (its pictures are not in this file), so it stays out.
-for (const file of ['MANUAL.md', 'SETUP.md', 'LICENSE']) copy(file);
+for (const file of ['MANUAL.md', 'SETUP.md', 'OPENAI.md', 'LICENSE']) copy(file);
 copy('extension/icons/icon256.png', 'icon.png');
 copy('node_modules/playwright-core');
 fs.rmSync(path.join(stage, 'node_modules/playwright-core/types'), { recursive: true, force: true });

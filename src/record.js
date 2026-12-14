@@ -2,7 +2,7 @@
 // session a run folder with a timeline and a picture after each change.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ACTIVITY_LOG, RUNS } from './paths.js';
+import { ACTIVITY_LOG, RUNS, ASSISTANT } from './paths.js';
 import { loadConfig } from './config.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -195,9 +195,9 @@ export function buildHtml(run) {
   .t { flex: none; width: 74px; font: 13px ui-monospace, Menlo, monospace; opacity: .7; padding-top: 3px; } .b { flex: 1; min-width: 0; } .b p { margin: 0 0 8px; }
   .h { font-size: 13px; opacity: .65; margin-left: 6px; } img { max-width: 100%; border: 1px solid rgba(127,127,127,.35); border-radius: 8px; }
 </style></head><body>
-<h1>${esc(run.meta.label || 'Claude')} in Tandem</h1>
+<h1>${esc(run.meta.label || ASSISTANT)} in Tandem</h1>
 <p class="sum">${esc(recap(run))}</p>
-${run.result ? `<h2>What Claude reported</h2><pre>${esc(run.result)}</pre>` : ''}
+${run.result ? `<h2>What ${ASSISTANT} reported</h2><pre>${esc(run.result)}</pre>` : ''}
 ${filesOf(run).length ? `<h2>Files saved</h2><pre>${esc(filesText(filesOf(run)))}</pre>` : ''}
 <h2>Step by step</h2>
 <ol>

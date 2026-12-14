@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import { HOME, PROFILE, CHROME, START_PAGE } from './paths.js';
+import { HOME, PROFILE, CHROME, START_PAGE, OPENAI, ASSISTANT, CLI } from './paths.js';
 import { loadPolicy, loadSites, modeFor, hostOf, labelListed, downloadDir, freshPath, safeName, loadConfig } from './config.js';
 import { BADGE_SOURCE, WORLD, BINDING, snapshotPage, elementByRef, isSensitiveElement, hasVisibleSecret, detectWall } from './pageside.js';
 import { logLine, recordEvent, recordShot } from './record.js';
@@ -125,6 +125,7 @@ function pendingApproval() {
 function badgePayload() {
   const ap = pendingApproval();
   return {
+    assistant: ASSISTANT,
     mode: S.mode,
     reasons: S.reasons.map((r) => ({ reason: r.reason, who: r.label })),
     approval: ap ? { id: ap.id, who: ap.who, what: ap.what, host: ap.host } : null,
@@ -218,11 +219,11 @@ export function askForUser(session, reason) {
   S.reasons.push({ sessionId: session.id, label: session.label, reason: why });
   if (S.mode === 'claude') {
     S.mode = S.inflight > 0 ? 'pausing' : 'user';
-    logLine(session.label, '-', 'TAKEOVER', `asked by Claude: ${why}`);
+    logLine(session.label, '-', 'TAKEOVER', `asked by ${ASSISTANT}: ${why}`);
   }
   recordEvent(session, { action: 'takeover', say: `asked you to step in: ${quote(why)}` });
   broadcast();
-  const msg = `Claude (${session.label}) needs you in the Tandem browser: ${why}`;
+  const msg = `${ASSISTANT} (${session.label}) needs you in the Tandem browser: ${why}`;
   notify({ text: msg, kind: 'takeover' }).catch(() => {});
   remind('takeover', msg);
   return why;
@@ -280,11 +281,13 @@ export async function needApproval(ctx, rec, what) {
     S.approvals.push(a);
     logLine(ctx.session.label, rec.id, 'APPROVAL?', `${what} on ${host}`);
     broadcast();
-    const msg = `Claude (${ctx.session.label}) wants to ${what} on ${host}. Approve or deny in the Tandem browser, or run: tandem approve`;
+    const msg = `${ASSISTANT} (${ctx.session.label}) wants to ${what} on ${host}. Approve or deny in the Tandem browser, or run: ${CLI} approve`;
     notify({ text: msg, kind: 'approval', approvalId: a.id }).catch(() => {});
     remind('approval:' + a.id, msg);
   }
-  await waitUntil(() => a.status !== 'pending' || S.mode !== 'claude' || ctx.cancelled, 90000);
+  // Leave time for the client to receive a pending result before Codex's
+  // default one-minute tool deadline. wait_for_user can then continue safely.
+  await waitUntil(() => a.status !== 'pending' || S.mode !== 'claude' || ctx.cancelled, OPENAI ? 40000 : 90000);
   if (a.status === 'approved') {
     a.used = true;
     return;
@@ -293,6 +296,7 @@ export async function needApproval(ctx, rec, what) {
     throw new Refuse(`The user said no: ${what} on ${host}. Do not look for another way to do it. Ask them what they want instead.`);
   }
   if (S.mode !== 'claude' || ctx.cancelled) throw new Halt();
+  a.awaitingFollowUp = true;
   throw new Refuse(
     `This needs the user's approval first: ${what} on ${host}. They have been asked on the page and notified. ` +
       'Nothing was done. Call wait_for_user to wait for their answer, then make the same call again.',
@@ -308,6 +312,9 @@ export function decide(id, yes, by) {
   cancelReminders('approval:' + a.id);
   logLine(a.who, '-', yes ? 'APPROVED' : 'DENIED', `${a.what} on ${a.host} (by ${by})`);
   const s = S.sessions.get(a.sessionId);
+  // If the call already returned, a denial can arrive between that reply and
+  // wait_for_user. Remember it even after the badge drops the pending request.
+  if (OPENAI && s && !yes && a.awaitingFollowUp) s.denial = a;
   if (s) recordEvent(s, { action: 'approval', host: a.host, say: `asked to ${a.what}: you ${yes ? 'approved' : 'said no'}` });
   if (!yes) setTimeout(() => { S.approvals = S.approvals.filter((x) => x !== a); }, 120000);
   broadcast();
@@ -323,7 +330,7 @@ export async function gateClick(ctx, rec, info) {
   if (!assessRisk(info, host)) return;
   if (allowedByRoutine(ctx, rec, `click ${quote(info.label)}`)) return;
   if (modeFor(url, ctx.session.overlay) === 'read') {
-    throw new Refuse(`${quote(info.label)} looks like it changes something, and ${host} is read-only for Claude here. Nothing was clicked.`);
+    throw new Refuse(`${quote(info.label)} looks like it changes something, and ${host} is read-only for ${ASSISTANT} here. Nothing was clicked.`);
   }
   await needApproval(ctx, rec, `click ${quote(info.label)}`);
 }
@@ -331,20 +338,20 @@ export async function gateClick(ctx, rec, info) {
 export function requireAct(ctx, rec, verb) {
   const url = rec.page.url();
   if (modeFor(url, ctx.session.overlay) === 'read') {
-    throw new Refuse(`${hostOf(url)} is read-only for Claude here, so it cannot ${verb} on it. Tell the user if the task needs that.`);
+    throw new Refuse(`${hostOf(url)} is read-only for ${ASSISTANT} here, so it cannot ${verb} on it. Tell the user if the task needs that.`);
   }
 }
 
 export function requireAccess(session, url) {
   // The browser's own pages (settings, saved passwords, extensions, Tandem's panel) are the user's.
-  if (/^(chrome|chrome-extension|devtools|chrome-untrusted|view-source):/i.test(url)) throw new Refuse("This is one of the browser's own pages (settings, extensions or Tandem's panel), which Claude does not read or act on. Use open_tab to work in a tab of your own; tell the user if the task needs something on that page.");
+  if (/^(chrome|chrome-extension|devtools|chrome-untrusted|view-source):/i.test(url)) throw new Refuse("This is one of the browser's own pages (settings, extensions or Tandem's panel), which the assistant cannot read or act on. Use open_tab to work in a tab of your own; tell the user if the task needs something on that page.");
   if (modeFor(url, session.overlay) !== 'blocked') return;
   const host = hostOf(url);
   const listed = session.overlay && Array.isArray(session.overlay.allowSites) && session.overlay.allowSites.length;
   throw new Refuse(
     listed
       ? `${host} is not on the list of sites this routine may use (${session.overlay.allowSites.join(', ')}).`
-      : `${host} is blocked for Claude by the site policy. Tell the user if the task needs it.`,
+      : `${host} is blocked for ${ASSISTANT} by the site policy. Tell the user if the task needs it.`,
   );
 }
 
@@ -375,16 +382,17 @@ export function writeStartPage() {
   li { margin: 5px 0; } li span, .dim { opacity: .7; font-size: 15px; } table { border-collapse: collapse; } td { padding: 4px 18px 4px 0; vertical-align: top; }
   </style></head><body>
   <h1>Tandem</h1>
-  <p class="lead">This window is the browser Claude uses for you. It is separate from your everyday Chrome.</p>
+  <p class="lead">This window is the browser ${ASSISTANT} uses for you. It is separate from your everyday Chrome.</p>
   <h2>Start here</h2>
-  <p>The <b>Tandem panel</b> at the side of this window is where you ask Claude for things: type what you want in the box on its <b>Claude</b> tab. To try it where nothing is real, press <b>open the practice site</b> there. If the panel is closed, open it with the Tandem button in the toolbar (or ☰ on the badge).</p>
+  ${OPENAI ? `<p>Ask in a local ChatGPT desktop or Codex conversation and mention Tandem. Try the practice site from the <b>Start</b> tab in the Tandem panel. You can open the panel from the toolbar or the ☰ button on the badge.</p>` :
+    `<p>The <b>Tandem panel</b> at the side of this window is where you ask Claude for things: type what you want in the box on its <b>Claude</b> tab. To try it where nothing is real, press <b>open the practice site</b> there. If the panel is closed, open it with the Tandem button in the toolbar (or ☰ on the badge).</p>`}
   <h2>Signing in</h2>
-  <p>Go to a site in this window and sign in yourself. The sign-in is kept here for later. Claude never sees or types your passwords: when a page needs one, it stops and hands the window to you.</p>
+  <p>Go to a site in this window and sign in yourself. Tandem keeps the sign-in here for later. When a site asks for a password, use <b>Take over</b> and enter it yourself.</p>
   <h2>Staying in charge</h2>
-  <p>The box at the top of the panel says who has control. Press <b>Take over</b> at any time: Claude stops and cannot see the page until you hand back. Every page also has a small badge in the bottom corner that does the same. When Claude wants to press something that cannot be undone, you are asked to <b>Approve</b> or <b>Deny</b> first.</p>
+  <p>The box at the top of the panel says who has control. Press <b>Take over</b> at any time: ${ASSISTANT} stops and cannot see the page until you hand back. Every page also has a small badge in the bottom corner that does the same. When ${ASSISTANT} wants to press something that cannot be undone, you are asked to <b>Approve</b> or <b>Deny</b> first.</p>
   <h2>Sites you have set up</h2>
   ${list}
-  <p class="dim">If you use Claude Code in a terminal, <code>tandem help</code> lists the commands.</p>
+  <p class="dim">In Terminal, <code>${CLI} help</code> lists the commands.</p>
   </body></html>`;
   try { fs.writeFileSync(START_PAGE, html, { mode: 0o600 }); } catch {}
 }
@@ -728,7 +736,7 @@ export async function getRec(session, tab, { create = true } = {}) {
     const rec = [...S.pages.values()].find((r) => r.id === tab);
     if (!rec) throw new Refuse(`There is no tab ${quote(tab)} (tabs do not survive a browser restart). Call status to list the open tabs.`);
     if (rec.owner && rec.owner !== session.id) {
-      throw new Refuse(`Tab ${tab} belongs to another Claude session (${labelOfSession(rec.owner)}). Open your own with open_tab.`);
+      throw new Refuse(`Tab ${tab} belongs to another ${ASSISTANT} session (${labelOfSession(rec.owner)}). Open your own with open_tab.`);
     }
     return (session.current = rec);
   }
